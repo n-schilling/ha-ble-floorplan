@@ -4,6 +4,15 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+
+- A tracker's device can be deleted on its page in Home Assistant: the tracker leaves the plan, as when it is taken off on the integration's page. A device left over without a tracker can be deleted too.
+
+### Fixed
+
+- A tracker that gets a new address no longer keeps the old one on its device. Home Assistant finds a device by any of its addresses, so another tracker added later with the old address landed on the first tracker's device and shared it, and taking it off again left its entities behind. At setup every device is put right: only its own tracker and address, entities on the wrong device move to their own, those of trackers no longer on the plan go.
+- Two trackers with the same address or the same Private BLE Device are refused in a plan.
+
 ## [0.36.3] - 2026-11-26
 
 ### Changed

@@ -15,7 +15,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .catalog import alive_sources
 from .const import CONF_POSITION_SENSORS, DEFAULT_POSITION_SENSORS, DOMAIN, NAME
 from .coordinator import FloorplanCoordinator
-from .entity import HUB, TrackerEntity, async_follow_trackers, async_remove_stale_devices
+from .entity import HUB, TrackerEntity, async_follow_trackers, async_sync_devices
 from .model import Floorplan, Tracker
 
 if TYPE_CHECKING:
@@ -71,7 +71,7 @@ def _async_remove_stale(
     for entry in er.async_entries_for_config_entry(entities, entry_id):
         if entry.unique_id not in wanted_ids:
             entities.async_remove(entry.entity_id)
-    async_remove_stale_devices(hass, entry_id, plan)
+    async_sync_devices(hass, entry_id, plan)
 
 
 class RoomSensor(TrackerEntity, SensorEntity):

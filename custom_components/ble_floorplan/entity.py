@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterable
 from typing import TYPE_CHECKING
 
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -21,13 +21,14 @@ if TYPE_CHECKING:
 
 # The integration's own device, with the entities about the scanners
 HUB = "hub"
+# The entities of a tracker, by the end of their unique id (<tracker key>_<kind>)
+TRACKER_KINDS = ("room", "presence", "position_x", "position_y")
 
 
 def tracker_device(tracker: Tracker) -> DeviceInfo:
     """Return the device of a tracker, which its entities share."""
-    connections = {(CONNECTION_BLUETOOTH, tracker.address)} if tracker.address else set()
     return DeviceInfo(
-        identifiers={(DOMAIN, tracker.key)}, connections=connections, name=tracker.name
+        identifiers={(DOMAIN, tracker.key)}, connections=_connections(tracker), name=tracker.name
     )
 
 
@@ -65,7 +66,7 @@ def async_follow_trackers(
     """Add the entities of every tracker, now and whenever one is added to the plan.
 
     A tracker taken off the plan loses its device, and with it its entities,
-    through async_remove_stale_devices.
+    through async_sync_devices.
     """
     store = entry.runtime_data.store
     added: set[str] = set()
@@ -85,23 +86,62 @@ def async_follow_trackers(
 
 
 @callback
-def async_remove_stale_devices(hass: HomeAssistant, entry_id: str, plan: Floorplan) -> None:
-    """Remove the devices of trackers no longer on the plan, with their entities."""
-    wanted = {(DOMAIN, t.key) for t in plan.trackers} | {(DOMAIN, HUB)}
-    devices = dr.async_get(hass)
-    for device in dr.async_entries_for_config_entry(devices, entry_id):
-        if not device.identifiers & wanted:
-            devices.async_remove_device(device.id)
+def async_sync_devices(hass: HomeAssistant, entry_id: str, plan: Floorplan) -> None:
+    """Make the devices match the trackers of the plan, and remove what no tracker owns.
 
-
-@callback
-def async_name_devices(hass: HomeAssistant, entry_id: str, plan: Floorplan) -> None:
-    """Give the devices of renamed trackers their new names; the entities follow.
-
-    A name the user gave the device in Home Assistant stays on top of it.
+    Every tracker has one device with its identifier, its own address and its name;
+    a name the user gave the device stays on top of it. Home Assistant finds a device
+    by any identifier or connection, so a device must not keep what it no longer is:
+    the address a tracker had before it got a new one would pull the next tracker
+    with that address onto it. Entities sitting on the device of another tracker
+    move to their own; those of trackers no longer on the plan go, and so do
+    devices no tracker owns.
     """
     devices = dr.async_get(hass)
-    for tracker in plan.trackers:
-        device = devices.async_get_device_by_identifier((DOMAIN, tracker.key), entry_id)
-        if device is not None and device.name != tracker.name:
-            devices.async_update_device(device.id, name=tracker.name)
+    entities = er.async_get(hass)
+    trackers = {t.key: t for t in plan.trackers}
+    for device in dr.async_entries_for_config_entry(devices, entry_id):
+        ours = {i for i in device.identifiers if i[0] == DOMAIN}
+        if (DOMAIN, HUB) in ours:
+            continue
+        keys = sorted(key for _, key in ours if key in trackers)
+        if not keys:
+            devices.async_remove_device(device.id)
+            continue
+        # Of several trackers on one device it stays with the one it is named after
+        owner = next((trackers[k] for k in keys if trackers[k].name == device.name), None)
+        owner = owner or trackers[keys[0]]
+        identifiers = (device.identifiers - ours) | {(DOMAIN, owner.key)}
+        connections = _connections(owner)
+        if (device.identifiers, device.connections, device.name) != (
+            identifiers,
+            connections,
+            owner.name,
+        ):
+            devices.async_update_device(
+                device.id,
+                new_identifiers=identifiers,
+                new_connections=connections,
+                name=owner.name,
+            )
+    owned = {f"{key}_{kind}": key for key in trackers for kind in TRACKER_KINDS}
+    for entity in er.async_entries_for_config_entry(entities, entry_id):
+        holder = devices.async_get(entity.device_id) if entity.device_id else None
+        if holder is None or (DOMAIN, HUB) in holder.identifiers:
+            continue
+        if (key := owned.get(entity.unique_id)) is None:
+            entities.async_remove(entity.entity_id)
+        elif (DOMAIN, key) not in holder.identifiers:
+            tracker = trackers[key]
+            own = devices.async_get_or_create(
+                config_entry_id=entry_id,
+                identifiers={(DOMAIN, key)},
+                connections=_connections(tracker),
+                name=tracker.name,
+            )
+            entities.async_update_entity(entity.entity_id, device_id=own.id)
+
+
+def _connections(tracker: Tracker) -> set[tuple[str, str]]:
+    """Return the connections of a tracker's device: its fixed address, if it has one."""
+    return {(CONNECTION_BLUETOOTH, tracker.address)} if tracker.address else set()

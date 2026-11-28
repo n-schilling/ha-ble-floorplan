@@ -15,6 +15,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .calibration import CalibrationStore
+from .catalog import remove_tracker
 from .const import (
     CALIBRATION_STORAGE_KEY,
     CALIBRATION_STORAGE_VERSION,
@@ -27,7 +28,7 @@ from .const import (
 )
 from .coordinator import FloorplanCoordinator
 from .coverage import CoverageStore
-from .entity import async_name_devices, async_remove_stale_devices
+from .entity import HUB, async_sync_devices
 from .frontend import (
     async_about,
     async_register_frontend,
@@ -114,9 +115,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: FloorplanConfigEntry) ->
 
     @callback
     def _plan_changed() -> None:
-        """A tracker taken off the plan loses its device, a renamed one renames it; a missing device is a repair issue."""
-        async_remove_stale_devices(hass, entry.entry_id, store.plan)
-        async_name_devices(hass, entry.entry_id, store.plan)
+        """The devices follow the trackers (gone, renamed, new address); a missing device is a repair issue."""
+        async_sync_devices(hass, entry.entry_id, store.plan)
         async_check_trackers(hass, entry.entry_id, store.plan)
 
     @callback
@@ -127,6 +127,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: FloorplanConfigEntry) ->
     entry.async_on_unload(store.async_add_listener(_plan_changed))
     entry.async_on_unload(hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, _device_changed))
     entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, _stop))
+    # Before the platforms: their entities find their devices by identifier and address
+    async_sync_devices(hass, entry.entry_id, store.plan)
     await coordinator.async_config_entry_first_refresh()
     await async_register_frontend(hass)
     await async_register_panel(hass)
@@ -149,6 +151,27 @@ async def async_unload_entry(hass: HomeAssistant, entry: FloorplanConfigEntry) -
     await entry.runtime_data.coverage.async_close()
     await entry.runtime_data.coordinator.quality.async_save()
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, entry: FloorplanConfigEntry, device: dr.DeviceEntry
+) -> bool:
+    """Delete a tracker's device in Home Assistant: the tracker leaves the plan, as on the page.
+
+    The calibration runs of the tracker stay, as when it is taken off on the page.
+    The integration's own device stays.
+    """
+    if (DOMAIN, HUB) in device.identifiers:
+        return False
+    store = entry.runtime_data.store
+    plan = store.plan
+    for domain, key in device.identifiers:
+        if domain == DOMAIN and plan.tracker(key) is not None:
+            plan = remove_tracker(plan, key)
+    if plan is not store.plan:
+        # Saved after Home Assistant took the device off, which the plan's listeners would do too
+        entry.async_create_task(hass, store.async_save(plan))
+    return True
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: FloorplanConfigEntry) -> None:

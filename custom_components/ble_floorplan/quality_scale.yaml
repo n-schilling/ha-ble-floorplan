@@ -126,7 +126,7 @@ rules:
     comment: A tracker whose Private BLE Device was removed.
   stale-devices:
     status: done
-    comment: A tracker taken off the plan loses its device at once.
+    comment: A tracker taken off the plan loses its device at once; a device no tracker owns can be deleted in Home Assistant.
 
   # Platinum
   async-dependency:

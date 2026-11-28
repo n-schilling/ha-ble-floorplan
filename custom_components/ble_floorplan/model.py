@@ -133,6 +133,15 @@ def _unique_keys(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return items
 
 
+def _one_tracker_per_device(trackers: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Two trackers of one address or one Private BLE Device would share a device in Home Assistant."""
+    for name in ("address", "device_id"):
+        values = [t[name] for t in trackers if t.get(name)]
+        if len(set(values)) != len(values):
+            raise probatio.Invalid(f"two trackers have the same {name}")
+    return trackers
+
+
 # The name of a scanner or a tracker as the page sets it: not empty, and short
 # enough for a device name
 NAME_MAX = 80
@@ -333,7 +342,7 @@ FLOORPLAN_SCHEMA = probatio.All(
                 [SCANNER_SCHEMA], _unique_keys
             ),
             probatio.Optional("trackers", default=list): probatio.All(
-                [TRACKER_SCHEMA], _unique_keys
+                [TRACKER_SCHEMA], _unique_keys, _one_tracker_per_device
             ),
             probatio.Optional("settings", default=dict): SETTINGS_SCHEMA,
             probatio.Optional("pair_offsets", default=dict): PAIR_OFFSETS_SCHEMA,
