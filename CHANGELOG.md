@@ -4,6 +4,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-11-28
+
 ### Added
 
 - A tracker's device can be deleted on its page in Home Assistant: the tracker leaves the plan, as when it is taken off on the integration's page. A device left over without a tracker can be deleted too.
