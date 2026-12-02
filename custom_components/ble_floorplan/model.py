@@ -16,7 +16,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 import math
-from typing import Any, Self
+from typing import Any, Final, Self, cast
 
 import probatio
 
@@ -73,11 +73,35 @@ def _finite(value: float) -> float:
 
 NUMBER = probatio.All(probatio.Coerce(float), _finite)
 POINT = probatio.ExactSequence([NUMBER, NUMBER])
-# A door or a passage: a line on a wall, of the default floor or of the floor named fifth
+LINE = probatio.ExactSequence([NUMBER, NUMBER, NUMBER, NUMBER])
+# What fills an opening, as the plan draws it: nothing, one leaf on hinges,
+# two leaves, a sliding leaf; unset, it is drawn as a plain opening
+OPENING_KINDS: Final = ("passage", "swing", "double", "sliding")
+# A door or a passage: a line on a wall, of the default floor or of the floor
+# named fifth; as a mapping it also tells its kind, which end of the line the
+# hinges are on (a sliding leaf opens towards it), to which side of the line,
+# walked from its first to its second point, it opens, and its contact sensor
 OPENING = probatio.Any(
-    probatio.ExactSequence([NUMBER, NUMBER, NUMBER, NUMBER]),
+    LINE,
     probatio.ExactSequence([NUMBER, NUMBER, NUMBER, NUMBER, cv.slug]),
+    probatio.Schema(
+        {
+            probatio.Required("line"): LINE,
+            probatio.Optional("floor"): cv.slug,
+            probatio.Optional("kind"): probatio.In(OPENING_KINDS),
+            probatio.Optional("hinge", default="start"): probatio.In(("start", "end")),
+            probatio.Optional("side", default="left"): probatio.In(("left", "right")),
+            probatio.Optional("door"): cv.entity_domain("binary_sensor"),
+        }
+    ),
 )
+
+
+def _opening_floor(opening: list[Any] | dict[str, Any]) -> str | None:
+    """Return the floor an opening names, None for the default floor."""
+    if isinstance(opening, dict):
+        return cast(str | None, opening.get("floor"))
+    return cast(str, opening[4]) if len(opening) == 5 else None
 
 
 def mac_address(value: Any) -> str:
@@ -320,7 +344,7 @@ def _floor_references(plan: dict[str, Any]) -> dict[str, Any]:
     keys = {f["key"] for f in plan["floors"]}
     named = [r.get("floor") for r in plan["rooms"]]
     named += [s.get("floor") for s in plan["scanners"]]
-    named += [o[4] for o in plan["openings"] if len(o) == 5]
+    named += [_opening_floor(o) for o in plan["openings"]]
     for stairs in plan["stairs"]:
         named += [stairs["floor"], stairs["to"]]
         if stairs["floor"] == stairs["to"]:
@@ -692,7 +716,34 @@ class Stairs:
         )
 
 
-type Opening = tuple[float, float, float, float, str]
+# x1, y1, x2, y2, the key of the floor, the door's contact sensor ("" for
+# none), its kind ("" unset), the end of its hinges and the side it opens to
+type Opening = tuple[float, float, float, float, str, str, str, str, str]
+PLAIN: Final = ("", "", "start", "left")
+
+
+def _opening(data: list[Any] | dict[str, Any], first: str) -> Opening:
+    """Return an opening as the plan keeps it, on the first floor unless it names one."""
+    if isinstance(data, dict):
+        door = (data.get("door", ""), data.get("kind", ""), data["hinge"], data["side"])
+        return (*data["line"], data.get("floor") or first, *door)
+    return (*data[:4], data[4] if len(data) == 5 else first, *PLAIN)
+
+
+def _opening_data(o: Opening) -> list[Any] | dict[str, Any]:
+    """Return an opening as stored: a line, a mapping for a door; defaults left out."""
+    if o[5:] == PLAIN:
+        return list(o[:5]) if o[4] else list(o[:4])
+    data: dict[str, Any] = {"line": list(o[:4])}
+    for key, value, default in zip(
+        ("floor", "kind", "hinge", "side", "door"),
+        (o[4], o[6], o[7], o[8], o[5]),
+        ("", "", "start", "left", ""),
+        strict=True,
+    ):
+        if value != default:
+            data[key] = value
+    return data
 
 
 @dataclass(frozen=True, slots=True)
@@ -700,7 +751,7 @@ class Floorplan:
     """The whole floor plan."""
 
     rooms: tuple[Room, ...] = ()
-    # Doors and passages: x1, y1, x2, y2 and the key of their floor
+    # Doors and passages: x1, y1, x2, y2, the key of their floor, their sensor and how they open
     openings: tuple[Opening, ...] = ()
     scanners: tuple[Scanner, ...] = ()
     trackers: tuple[Tracker, ...] = ()
@@ -726,9 +777,7 @@ class Floorplan:
             rooms=tuple(
                 Room.from_dict({**r, "floor": r.get("floor", first)}) for r in valid["rooms"]
             ),
-            openings=tuple(
-                (o[0], o[1], o[2], o[3], o[4] if len(o) == 5 else first) for o in valid["openings"]
-            ),
+            openings=tuple(_opening(o, first) for o in valid["openings"]),
             scanners=tuple(
                 Scanner.from_dict({**s, "floor": s.get("floor", first)}) for s in valid["scanners"]
             ),
@@ -749,7 +798,7 @@ class Floorplan:
             data["floors"] = [f.as_dict() for f in self.floors]
         data |= {
             "rooms": [r.as_dict() for r in self.rooms],
-            "openings": [list(o) if o[4] else list(o[:4]) for o in self.openings],
+            "openings": [_opening_data(o) for o in self.openings],
         }
         if self.stairs:
             data["stairs"] = [s.as_dict() for s in self.stairs]

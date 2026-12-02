@@ -87,6 +87,12 @@ def test_round_trip_and_defaults() -> None:
     }
     assert data["rooms"][0]["floor"] == "eg"
     assert data["openings"][0] == [6, 1, 6, 2.5, "eg"]
+    # A door with a sensor keeps its floor in its mapping
+    door = {"line": [3, 5, 4, 5], "floor": "og", "door": "binary_sensor.office_door"}
+    with_door = Floorplan.from_dict({**data, "openings": [*data["openings"], door]})
+    assert with_door.openings[-1][:6] == (3, 5, 4, 5, "og", "binary_sensor.office_door")
+    assert with_door.as_dict()["openings"][-1] == door
+    assert with_door.on_level(0.0).openings == plan.on_level(0.0).openings
     assert data["scanners"][0]["floor"] == "eg"
     assert data["stairs"][0]["points"] == [[4, 3], [5.5, 3], [5.5, 4.5], [4, 4.5]]
     assert Floorplan.from_dict(data) == plan
@@ -106,6 +112,10 @@ def test_round_trip_and_defaults() -> None:
     [
         ({"rooms": [{"name": "A", "x": 0, "y": 0, "w": 1, "h": 1, "floor": "attic"}]}, "no floor"),
         ({"openings": [[0, 0, 1, 0, "attic"]]}, "no floor"),
+        (
+            {"openings": [{"line": [0, 0, 1, 0], "floor": "attic", "door": "binary_sensor.a"}]},
+            "no floor",
+        ),
         ({"stairs": [{"floor": "eg", "to": "eg", "x": 0, "y": 0, "w": 1, "h": 1}]}, "different"),
         ({"stairs": [{"floor": "eg", "to": "attic", "x": 0, "y": 0, "w": 1, "h": 1}]}, "no floor"),
         ({"floors": [{"key": "eg"}, {"key": "eg"}]}, "unique"),
@@ -124,7 +134,7 @@ def test_levels_and_lookups() -> None:
     assert plan.levels == (0.0, 3.0)
     upper = plan.on_level(3.0)
     assert [r.name for r in upper.rooms] == ["Bedroom", "Office"]
-    assert upper.openings == ((6, 1, 6, 2.5, "og"),)
+    assert upper.openings == ((6, 1, 6, 2.5, "og", "", "", "start", "left"),)
     assert len(upper.stairs) == 1
     ground = plan.on_level(0.0)
     assert [r.name for r in ground.rooms] == ["Living room", "Kitchen", "Garden", "Garage"]

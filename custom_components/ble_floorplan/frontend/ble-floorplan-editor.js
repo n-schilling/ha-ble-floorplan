@@ -6,6 +6,7 @@
 import {
   computeBounds,
   esc,
+  OPENING_KINDS,
   floorsOf,
   levelsOf,
   roomPoints,
@@ -78,7 +79,8 @@ export class PlanEditor {
     this.draft = {
       floors: clone(plan.floors || []),
       rooms: plan.rooms.map((r) => ({ ...clone(r), floor: r.floor ?? firstKey })),
-      openings: (plan.openings || []).map((o) => [o[0], o[1], o[2], o[3], o[4] ?? firstKey]),
+      // Each opening as [x1, y1, x2, y2, floor, door contact, kind, hinge end, side]
+      openings: (plan.openings || []).map((o) => [...o.slice(0, 4), o[4] || firstKey, ...o.slice(5)]),
       stairs: clone(plan.stairs || []),
     };
     this.tool = "select";
@@ -97,13 +99,19 @@ export class PlanEditor {
     this.preview = null;
   }
 
-  // The draft as the data set_layout takes: no floor keys on a plan without floors
+  // The draft as the data set_layout takes: no floor keys on a plan without
+  // floors, a door as {line, floor?, kind?, hinge?, side?, door?} without its defaults
   layout() {
     const d = clone(this.draft);
-    if (!d.floors.length) {
-      for (const r of d.rooms) delete r.floor;
-      d.openings = d.openings.map((o) => o.slice(0, 4));
-    }
+    const floors = d.floors.length > 0;
+    if (!floors) for (const r of d.rooms) delete r.floor;
+    d.openings = d.openings.map(([x1, y1, x2, y2, floor, door, kind, hinge, side]) => {
+      const line = [x1, y1, x2, y2];
+      const f = floors ? floor : "";
+      if (!door && !kind && hinge === "start" && side === "left") return f ? [...line, f] : line;
+      const set = { floor: f, kind, hinge: hinge === "start" ? "" : hinge, side: side === "left" ? "" : side, door };
+      return { line, ...Object.fromEntries(Object.entries(set).filter(([, v]) => v)) };
+    });
     return d;
   }
 
@@ -368,7 +376,7 @@ export class PlanEditor {
     const along = Math.min(Math.max(dist(best.a, best.q), half), len - half);
     const c = [best.a[0] + ux * along, best.a[1] + uy * along];
     this._save();
-    this.draft.openings.push([c[0] - ux * half, c[1] - uy * half, c[0] + ux * half, c[1] + uy * half].map(round2).concat([best.floor]));
+    this.draft.openings.push([c[0] - ux * half, c[1] - uy * half, c[0] + ux * half, c[1] + uy * half].map(round2).concat([best.floor, "", "swing", "start", "left"]));
     this.sel = { kind: "opening", i: this.draft.openings.length - 1 };
     this.tool = "select";
     this.host._render();
@@ -502,7 +510,7 @@ export class PlanEditor {
       // The plan's one floor becomes the ground floor of the main building
       d.floors.push({ key: "eg", name: t.edGround, building: "", elevation: 0 });
       for (const r of d.rooms) r.floor = "eg";
-      d.openings = d.openings.map((o) => [o[0], o[1], o[2], o[3], "eg"]);
+      for (const o of d.openings) o[4] = "eg";
     }
     const keys = d.floors.map((f) => f.key);
     const ref = this.sel?.kind === "floor" ? d.floors[this.sel.i] : d.floors[0];
@@ -627,10 +635,23 @@ export class PlanEditor {
       if (!o) return "";
       title = t.edDoorTitle;
       const width = round2(dist([o[0], o[1]], [o[2], o[3]]));
-      const schema = [h._num("width", t.edWidth, "m"), ...(d.floors.length ? [floorField("floor", t.floor)] : [])];
-      body = h._formSlot("ed-opening", schema, { width, floor: o[4] || null }, (v) => {
+      const kinds = OPENING_KINDS.map((k) => ({ value: k, label: t[`edKind_${k}`] }));
+      const schema = [
+        { name: "kind", label: t.edKind, selector: { select: { mode: "dropdown", options: kinds } } },
+        h._num("width", t.edWidth, "m"),
+        ...(d.floors.length ? [floorField("floor", t.floor)] : []),
+        { name: "door", label: t.edDoorSensor, helper: t.edDoorSensorHelp,
+          selector: { entity: { filter: { domain: "binary_sensor", device_class: ["door", "garage_door", "opening"] } } } },
+      ];
+      body = h._formSlot("ed-opening", schema, { kind: o[6] || null, width, floor: o[4] || null, door: o[5] || null }, (v) => {
         touch();
         if (v.floor) o[4] = v.floor;
+        o[5] = v.door || "";
+        if (v.kind !== o[6]) {
+          o[6] = v.kind || "";
+          // The flip buttons follow the kind
+          h._render();
+        }
         if (Number.isFinite(v.width) && v.width > 0.1) {
           const c = [(o[0] + o[2]) / 2, (o[1] + o[3]) / 2];
           const len = dist([o[0], o[1]], [o[2], o[3]]) || 1;
@@ -650,7 +671,11 @@ export class PlanEditor {
         if (v.to && v.to !== s.floor) s.to = v.to;
       });
     }
-    return h._card(title, body, `<span></span>${h._btn("ed-delete", t.delete, { kind: "danger" })}`);
+    // A door's leaves: which end their hinges are on, which side they open to
+    const o = sel.kind === "opening" ? d.openings[sel.i] : null;
+    const flips = ["swing", "sliding"].includes(o?.[6]) ? h._btn("ed-hinge", t.edHinge) : "";
+    const sides = ["swing", "double", "sliding"].includes(o?.[6]) ? h._btn("ed-side", t.edSide) : "";
+    return h._card(title, body, `<span>${flips}${sides}</span>${h._btn("ed-delete", t.delete, { kind: "danger" })}`);
   }
 
   _floorsCard() {
@@ -736,6 +761,15 @@ export class PlanEditor {
       case "ed-add-building":
         this.addFloor(act === "ed-add-building");
         return true;
+      case "ed-hinge":
+      case "ed-side": {
+        const o = this.sel?.kind === "opening" && d.openings[this.sel.i];
+        if (!o) return true;
+        this._save();
+        if (act === "ed-hinge") o[7] = o[7] === "end" ? "start" : "end";
+        else o[8] = o[8] === "right" ? "left" : "right";
+        return true;
+      }
       case "ed-delete": {
         const sel = this.sel;
         if (!sel) return true;

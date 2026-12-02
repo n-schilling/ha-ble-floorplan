@@ -460,14 +460,17 @@ class BleFloorplanCard extends HTMLElement {
     }
     this._live.ensure(this._hass);
     const fixed = this._layout === "grid";
+    // A door's contact changes the plan as well
+    this._doors ??= new planModule.DoorWatch();
     const key = JSON.stringify([this._config, this._hass.language, fixed]);
+    if (this._doors.update(this._floorplan, this._hass)) this._key = null;
     if (key === this._key) return;
     this._key = key;
     this._drawPlan();
   }
 
   _onEvent(event) {
-    if (event.floorplan) this._floorplan = event.floorplan;
+    if (event.floorplan) this._floorplan = planModule.withOpenings(event.floorplan);
     if (event.positions) this._positions = event.positions;
     if (event.offline) this._offline = event.offline;
     if (event.floorplan || event.positions || event.offline) this._drawPlan();
@@ -518,6 +521,8 @@ class BleFloorplanCard extends HTMLElement {
       labels: { rooms: c.show_room_labels, scanners: c.show_scanner_labels, trackers: c.show_tracker_labels },
       positions: this._positions,
       offline: this._offline,
+      doors: this._doorStates(whole),
+      doorDialog: true,
       scannerPos: (s) => [s.x, s.y],
       circles: sel?.kind === "tracker" ? sel.key : null,
       openTracker: sel?.kind === "tracker" ? sel.key : null,
@@ -528,6 +533,12 @@ class BleFloorplanCard extends HTMLElement {
       ? `<div class="info">${P.iconButton("close", t.close, 'id="close"')}${this._detail(sel.kind, sel.key)}</div>`
       : "";
     this._refreshTip?.();
+  }
+
+  _doorStates(plan) {
+    this._doors ??= new planModule.DoorWatch();
+    this._doors.update(plan, this._hass);
+    return this._doors.states;
   }
 
   // What the plan knows of a tracker or a scanner. Users who are no

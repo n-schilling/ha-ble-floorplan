@@ -230,12 +230,17 @@ rooms:
   - {name: Living room, x: 0, y: 0, w: 5, h: 4}
   - {name: Kitchen, x: 5, y: 0, w: 3, h: 4}
 # area: links a room to an area of Home Assistant, by id or name.
-# Doors and open passages: [x1, y1, x2, y2] on a wall
+# Doors and open passages: [x1, y1, x2, y2] on a wall. As a mapping, an
+# opening is drawn like on a building plan: kind passage, swing, double or
+# sliding; hinge start or end of the line; side left or right of the line
+# walked from its first point; door: its contact sensor, such as
+# binary_sensor.kitchen_door, and the plan shows the door open or shut.
 openings:
-  - [5, 1, 5, 2]
+  - {line: [5, 1, 5, 2], kind: swing}
 # More floors or buildings: list them under floors (key, name, building,
 # elevation in metres, ha_floor) and give rooms, scanners and stairs their
-# floor; an opening names its floor fifth: [x1, y1, x2, y2, floor].
+# floor; an opening names its floor fifth: [x1, y1, x2, y2, floor], or as
+# floor: in its mapping.
 # Stairs join two floors: {floor: eg, to: og, x: 1, y: 1, w: 1, h: 3}
 """
 

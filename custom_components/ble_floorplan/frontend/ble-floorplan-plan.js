@@ -72,7 +72,10 @@ const TEXTS = {
     edHintDoor: "Tap a wall where the door is.", edHintStairs: "Drag the stairs as a rectangle; they lead from this floor to the next one of the building.",
     edFinish: "Done", edUndo: "Undo", edDiscard: "Discard the changes to the drawing?", edDiscardYes: "Discard",
     edRoomTitle: "Room", edArea: "Area", edZone: "Zone in a room", edOutdoor: "Outdoor", edLabel: "Show name", edTracked: "Relevant for tracking",
-    edDoorTitle: "Door", edWidth: "Width", edStairsTitle: "Stairs", edFrom: "From floor", edTo: "To floor",
+    edDoorTitle: "Door", edWidth: "Width", edDoorSensor: "Door contact", edKind: "Kind",
+    edKind_passage: "Passage", edKind_swing: "Door", edKind_double: "Double door", edKind_sliding: "Sliding door",
+    edHinge: "Swap hinges", edSide: "Flip opening side",
+    edDoorSensorHelp: "A contact sensor of this door: the plan shows whether it is open or closed.", edStairsTitle: "Stairs", edFrom: "From floor", edTo: "To floor",
     edFloors: "Floors and buildings", edOneFloor: "The plan has one floor. Add a floor for a storey above or below, a building for a garage or garden house.",
     edAddFloor: "Add floor", edAddBuilding: "Add building", edMain: "Main building", edBuildingName: "Building",
     edBuildingHelp: "Floors with the same building name form one building.", edElevation: "Elevation", edHeight: "Room height",
@@ -92,7 +95,7 @@ const TEXTS = {
     noPlan: "No floor plan yet: an administrator sets it up in BLE Floorplan in the sidebar.",
     notLoaded: "BLE Floorplan is not set up.", unknown: "–",
     plan: "Floor plan", add: "Add", name: "Name",
-    layoutHint: "Rooms as rectangles (x, y, w, h) or polygons (points), zones, outdoor areas and openings, in metres; area links a room to an area of Home Assistant, tracked: false leaves it out of the coverage and the guide for runs. See the README.",
+    layoutHint: "Rooms as rectangles (x, y, w, h) or polygons (points), zones, outdoor areas and openings (a door as {line, kind, hinge, side, door}), in metres; area links a room to an area of Home Assistant, tracked: false leaves it out of the coverage and the guide for runs. See the README.",
     confirmRemove: "Take {name} off the plan?", startHere: "No rooms yet: start with the floor plan under Setup.",
     timeline: "Timeline", live: "LIVE", backToLive: "Back to live", play: "Play", tlPause: "Pause",
     speed: "Speed", zoomIn: "Zoom in", zoomOut: "Zoom out", fit: "Whole plan", historyDays: "Days kept",
@@ -237,7 +240,10 @@ const TEXTS = {
     edHintDoor: "Die Wand antippen, wo die Tür ist.", edHintStairs: "Die Treppe als Rechteck aufziehen; sie führt von dieser Etage zur nächsten des Gebäudes.",
     edFinish: "Fertig", edUndo: "Rückgängig", edDiscard: "Änderungen an der Zeichnung verwerfen?", edDiscardYes: "Verwerfen",
     edRoomTitle: "Raum", edArea: "Bereich", edZone: "Zone in einem Raum", edOutdoor: "Außen", edLabel: "Namen zeigen", edTracked: "Fürs Tracking relevant",
-    edDoorTitle: "Tür", edWidth: "Breite", edStairsTitle: "Treppe", edFrom: "Von Etage", edTo: "Zu Etage",
+    edDoorTitle: "Tür", edWidth: "Breite", edDoorSensor: "Türkontakt", edKind: "Art",
+    edKind_passage: "Durchgang", edKind_swing: "Drehtür", edKind_double: "Doppeltür", edKind_sliding: "Schiebetür",
+    edHinge: "Anschlag tauschen", edSide: "Aufschlag umklappen",
+    edDoorSensorHelp: "Ein Kontaktsensor dieser Tür: Der Grundriss zeigt, ob sie offen oder geschlossen ist.", edStairsTitle: "Treppe", edFrom: "Von Etage", edTo: "Zu Etage",
     edFloors: "Etagen und Gebäude", edOneFloor: "Der Grundriss hat eine Etage. Eine Etage hinzufügen für ein Stockwerk darüber oder darunter, ein Gebäude für Garage, Gartenhaus oder Gästehaus.",
     edAddFloor: "Etage hinzufügen", edAddBuilding: "Gebäude hinzufügen", edMain: "Hauptgebäude", edBuildingName: "Gebäude",
     edBuildingHelp: "Etagen mit demselben Gebäudenamen bilden ein Gebäude.", edElevation: "Höhe über Grund", edHeight: "Raumhöhe",
@@ -257,7 +263,7 @@ const TEXTS = {
     noPlan: "Noch kein Grundriss: Eine Administratorin oder ein Administrator richtet ihn in BLE Floorplan in der Seitenleiste ein.",
     notLoaded: "BLE Floorplan ist nicht eingerichtet.", unknown: "–",
     plan: "Grundriss", add: "Hinzufügen", name: "Name",
-    layoutHint: "Räume als Rechteck (x, y, w, h) oder Polygon (points), Zonen, Außenflächen und Öffnungen, in Metern; area verknüpft einen Raum mit einem Bereich von Home Assistant, tracked: false nimmt ihn aus Abdeckung und „Wo messen“. Siehe README.",
+    layoutHint: "Räume als Rechteck (x, y, w, h) oder Polygon (points), Zonen, Außenflächen und Öffnungen (eine Tür als {line, kind, hinge, side, door}), in Metern; area verknüpft einen Raum mit einem Bereich von Home Assistant, tracked: false nimmt ihn aus Abdeckung und „Wo messen“. Siehe README.",
     confirmRemove: "{name} vom Plan nehmen?", startHere: "Noch keine Räume: unter Einrichtung mit dem Grundriss beginnen.",
     timeline: "Verlauf", live: "LIVE", backToLive: "Zurück zu live", play: "Abspielen", tlPause: "Anhalten",
     speed: "Tempo", zoomIn: "Vergrößern", zoomOut: "Verkleinern", fit: "Ganzer Grundriss", historyDays: "Tage aufbewahren",
@@ -406,9 +412,102 @@ export const floorsOf = (plan) =>
   plan?.floors?.length ? plan.floors : [{ key: "", name: "", building: "", elevation: 0 }];
 const elevationOf = (f) => f.elevation ?? 0;
 export const levelsOf = (plan) => [...new Set(floorsOf(plan).map(elevationOf))].sort((a, b) => a - b);
-// The floor key of a room or scanner, of an opening (fifth value): the first floor without
+// The plan as it arrives, with every opening in one shape: [x1, y1, x2, y2,
+// floor or "", door contact or "", kind or "", hinge end, side]. Stored, an
+// opening is a line [x1, y1, x2, y2, floor?] or a mapping {line, floor?, kind?,
+// hinge?, side?, door?} with the defaults left out.
+export const withOpenings = (plan) =>
+  plan && {
+    ...plan,
+    openings: (plan.openings || []).map((o) =>
+      Array.isArray(o)
+        ? [o[0], o[1], o[2], o[3], o[4] ?? "", "", "", "start", "left"]
+        : [...o.line, o.floor ?? "", o.door ?? "", o.kind ?? "", o.hinge ?? "start", o.side ?? "left"]
+    ),
+  };
+
+// The kinds of an opening, as the drawing offers them
+export const OPENING_KINDS = ["passage", "swing", "double", "sliding"];
+
+// An opening drawn like on a building plan: the wall broken, and in it nothing
+// (a passage), a leaf on its hinges with the arc it swings through, two of them,
+// or a leaf beside the opening that it slides along. Shut, the leaves lie in
+// the opening. `open`: true or false as a contact says, null without one: then
+// a door is drawn open, as building plans do. Without a kind, a thin dashed line.
+const openingShapes = (w, open) => {
+  const n3 = (v) => Math.round(v * 1000) / 1000;
+  const line = (cls, a, b) => `<line class="${cls}" x1="${n3(a[0])}" y1="${n3(a[1])}" x2="${n3(b[0])}" y2="${n3(b[1])}"/>`;
+  const p1 = [w[0], w[1]];
+  const p2 = [w[2], w[3]];
+  const len = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) || 1;
+  const u = [(p2[0] - p1[0]) / len, (p2[1] - p1[1]) / len];
+  // The side it opens to: left or right of the line walked from its first point
+  const n = w[8] === "right" ? [-u[1], u[0]] : [u[1], -u[0]];
+  const at = (p, d, k) => [p[0] + d[0] * k, p[1] + d[1] * k];
+  const state = open === true ? " open" : open === false ? " closed" : "";
+  const shut = open === false;
+  // The arc a leaf swings through, around its hinge, from its open end to the opening
+  const arc = (hinge, r, to) => {
+    const tip = at(hinge, n, r);
+    const d = [to[0] - hinge[0], to[1] - hinge[1]];
+    const sweep = n[0] * d[1] - n[1] * d[0] > 0 ? 1 : 0;
+    return line(`leaf${state}`, hinge, tip) +
+      `<path class="swingarc${state}" d="M${n3(tip[0])} ${n3(tip[1])} A${n3(r)} ${n3(r)} 0 0 ${sweep} ${n3(to[0])} ${n3(to[1])}"/>`;
+  };
+  const gap = line("gap", p1, p2);
+  switch (w[6]) {
+    case "passage":
+      return gap;
+    case "swing": {
+      const [hinge, end] = w[7] === "end" ? [p2, p1] : [p1, p2];
+      return gap + (shut ? line(`leaf${state}`, hinge, end) : arc(hinge, len, end));
+    }
+    case "double": {
+      const mid = at(p1, u, len / 2);
+      return gap + (shut ? line(`leaf${state}`, p1, p2) : arc(p1, len / 2, mid) + arc(p2, len / 2, mid));
+    }
+    case "sliding": {
+      // On the side it opens to, a little off the wall; open, beside the opening towards its hinge end
+      const off = (p) => at(p, n, 0.07);
+      if (shut) return gap + line(`leaf${state}`, off(p1), off(p2));
+      const shift = w[7] === "end" ? len : -len;
+      return gap + line(`leaf${state}`, off(at(p1, u, shift)), off(at(p2, u, shift)));
+    }
+    default:
+      return gap + line(`opening${state}`, p1, p2);
+  }
+};
+// The floor key of a room or scanner, of an opening: the first floor without
 export const floorKeyOf = (plan, item) => item.floor ?? floorsOf(plan)[0].key;
-export const openingFloor = (plan, o) => o[4] ?? floorsOf(plan)[0].key;
+export const openingFloor = (plan, o) => o[4] || floorsOf(plan)[0].key;
+
+// What the doors' contact sensors say: open, closed or nothing known, and the
+// sensor's name and state as Home Assistant puts them for the tooltip. Worked
+// out anew only when a sensor changed: Home Assistant replaces a state object
+// only then, so comparing the objects is enough.
+export class DoorWatch {
+  constructor() {
+    this.states = {};
+    this._seen = [];
+  }
+
+  // Whether a door's contact changed since the last call
+  update(plan, hass) {
+    const doors = (plan?.openings || []).map((o) => o[5]).filter(Boolean);
+    const seen = doors.map((id) => hass?.states?.[id]);
+    if (seen.length === this._seen.length && seen.every((e, i) => e === this._seen[i])) return false;
+    this._seen = seen;
+    this.states = {};
+    doors.forEach((id, i) => {
+      const entity = seen[i];
+      if (!entity) return;
+      const open = entity.state === "on" ? true : entity.state === "off" ? false : null;
+      const state = hass.formatEntityState?.(entity) ?? entity.state;
+      this.states[id] = { open, name: entity.attributes.friendly_name || id, state };
+    });
+    return true;
+  }
+}
 export const floorOf = (plan, key) => floorsOf(plan).find((f) => f.key === key) || floorsOf(plan)[0];
 export const levelOfFloor = (plan, key) => elevationOf(floorOf(plan, key));
 // The names of the floors of a level, as one label
@@ -606,13 +705,18 @@ export const planSvg = (whole, o) => {
       return shape + label;
     })
     .join("");
-  // Doors and open passages: break the wall line, mark them thin and dashed
+  // Doors and open passages, shut or open as their contact says; a tap on one
+  // with a contact opens the sensor's dialog where the card allows it
   const openings = (plan.openings || [])
-    .map(
-      (w) =>
-        `<line class="gap" x1="${w[0]}" y1="${w[1]}" x2="${w[2]}" y2="${w[3]}"/>` +
-        `<line class="opening" x1="${w[0]}" y1="${w[1]}" x2="${w[2]}" y2="${w[3]}"/>`
-    )
+    .map((w) => {
+      const id = w[5];
+      const door = id ? o.doors?.[id] : null;
+      const shape = openingShapes(w, door ? door.open : null);
+      if (!door) return shape;
+      return `<g class="doorg"${o.doorDialog ? ` data-entity="${esc(id)}"` : ""}>` +
+        `<title>${esc(door.name)}: ${esc(door.state)}</title>${shape}` +
+        `<line class="doorhit" x1="${w[0]}" y1="${w[1]}" x2="${w[2]}" y2="${w[3]}"/></g>`;
+    })
     .join("");
   // Stairs: a hatched outline where trackers go from one floor to the other
   const stairs = (plan.stairs || [])
@@ -1063,6 +1167,13 @@ export const PLAN_CSS = `
     background: none; color: var(--secondary-text-color); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .levels button.on { background: color-mix(in srgb, var(--primary-color) 16%, transparent); color: var(--primary-color); font-weight: var(--ha-font-weight-medium); }
   .opening { stroke: var(--secondary-text-color); stroke-width: 0.025; stroke-dasharray: 0.1 0.08; }
+  .opening.closed { stroke-width: 0.05; stroke-dasharray: none; }
+  .leaf { stroke: var(--secondary-text-color); stroke-width: 0.05; stroke-linecap: round; }
+  .swingarc { fill: none; stroke: var(--secondary-text-color); stroke-width: 0.02; stroke-dasharray: 0.06 0.05; opacity: 0.7; }
+  .leaf.open, .swingarc.open { stroke: var(--state-binary_sensor-active-color, var(--warning-color)); }
+  .opening.open { stroke: var(--state-binary_sensor-active-color, var(--warning-color)); stroke-width: 0.05; }
+  .doorhit { stroke: transparent; stroke-width: 0.4; }
+  .doorg[data-entity] { cursor: pointer; }
   .rlabel { font-size: 0.38px; fill: var(--secondary-text-color); text-anchor: middle; dominant-baseline: middle; }
   .scanner rect { fill: var(--primary-text-color); }
   .scanner, .tracker { cursor: pointer; }

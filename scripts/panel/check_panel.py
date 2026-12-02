@@ -128,7 +128,16 @@ ROOMS: list[dict[str, Any]] = [
     {"name": "Dining", "x": 3, "y": 0, "w": 3, "h": 2.5, "zone": True},
     {"name": "Balcony", "x": 0, "y": 9, "w": 10, "h": 2, "outdoor": True, "label": False},
 ]
-OPENINGS = [[6, 1, 6, 2.5], [3, 5, 4, 5], [6, 6, 6, 7]]
+# A door, a sliding door and a door on hinges at its other end; the kitchen and
+# the bedroom door have contact sensors: one open, one shut
+KITCHEN_DOOR = "binary_sensor.kitchen_door"
+BEDROOM_DOOR = "binary_sensor.bedroom_door"
+DOORS = {KITCHEN_DOOR: ("Kitchen door", "on"), BEDROOM_DOOR: ("Bedroom door", "off")}
+OPENINGS: list[Any] = [
+    {"line": [6, 1, 6, 2.5], "kind": "swing", "side": "right", "door": KITCHEN_DOOR},
+    {"line": [3, 5, 4, 5], "kind": "swing", "hinge": "end", "door": BEDROOM_DOOR},
+    {"line": [6, 6, 6, 7], "kind": "sliding", "side": "right"},
+]
 SCANNERS: list[dict[str, Any]] = [
     {
         "key": "living",
@@ -404,7 +413,17 @@ class Instance:
         await self._wait_ready(session)
         self.token = await self._onboard(api)
         await self._seed(api)
+        for door, (_, state) in DOORS.items():
+            await self.set_door(api, door, state)
         return api
+
+    async def set_door(self, api: Api, door: str, state: str) -> None:
+        """Set a made-up door contact, as its sensor would."""
+        name = DOORS[door][0]
+        attributes = {"device_class": "door", "friendly_name": name}
+        await api.post(
+            self.token, f"/api/states/{door}", {"state": state, "attributes": attributes}
+        )
 
     async def _wait_ready(self, session: aiohttp.ClientSession) -> None:
         deadline = time.monotonic() + 180
@@ -1865,12 +1884,57 @@ async def check_page(
         saved = await _plan(api, instance)
         expect(len(saved["floors"]) == 3, str(saved.get("floors")))
         expect(saved["stairs"][0]["floor"] == floors[-1]["key"], str(saved.get("stairs")))
-        expect(saved["openings"][-1][4] == "eg", str(saved["openings"][-1]))
+        expect(
+            saved["openings"][-1] == {"line": openings[-1][:4], "floor": "eg", "kind": "swing"},
+            str(saved["openings"][-1]),
+        )
         # Back to the flat as it was, for the checks after this one
         reply = await api.ws(instance.token, {"type": "ble_floorplan/set_layout", "layout": layout})
         expect(reply["success"], str(reply))
 
     await checks.run("the drawing: a room, a door, a building, a floor with stairs", drawing)
+
+    async def door_contacts() -> None:
+        # The card draws the bedroom door shut, then open with its arc; a tap opens the sensor's dialog
+        card_page = await _open(browser, instance, ADMIN, f"/{DASHBOARD}/plan")
+        card = card_page.locator(CARD)
+        bedroom = card.locator(f".doorg[data-entity='{BEDROOM_DOOR}']")
+        await bedroom.locator(".leaf.closed").wait_for(state="attached", timeout=90000)
+        expect(await bedroom.locator(".swingarc").count() == 0, "an arc on a shut door")
+        kitchen = card.locator(f".doorg[data-entity='{KITCHEN_DOOR}']")
+        await kitchen.locator(".swingarc.open").wait_for(state="attached")
+        expect("Bedroom door" in await bedroom.locator("title").text_content(), "no door name")
+        await instance.set_door(api, BEDROOM_DOOR, "on")
+        await bedroom.locator(".leaf.open").wait_for(state="attached")
+        await bedroom.locator(".swingarc.open").wait_for(state="attached")
+        await card_page.context.close()
+        # The page draws them as well; the drawing keeps the sensors and kinds
+        # and swaps a door's hinges and side
+        await _goto(page, instance, "live/now")
+        await page.locator(f"{PANEL} .leaf.open").first.wait_for(state="attached")
+        await _goto(page, instance, "setup/plan")
+        await page.locator(f"{PANEL} ha-button[data-act='plan-mode'][data-key='draw']").click()
+        got = (await draft())["openings"]
+        expect([o[5] for o in got] == [KITCHEN_DOOR, BEDROOM_DOOR, ""], str(got))
+        expect([o[6] for o in got] == ["swing", "swing", "sliding"], str(got))
+        stored = (await _plan(api, instance))["openings"]
+        back = await page.locator(PANEL).evaluate("e => e._editor.layout()")
+        expect(back["openings"] == stored, str(back["openings"]))
+        await page.locator(PANEL).evaluate(
+            "e => { e._editor.sel = { kind: 'opening', i: 1 }; e._render(); }"
+        )
+        await page.locator(f"{PANEL} ha-button[data-act='ed-hinge']").click()
+        await page.locator(f"{PANEL} ha-button[data-act='ed-side']").click()
+        got = (await draft())["openings"][1]
+        expect(got[7:] == ["start", "right"], str(got))
+        await page.locator(f"{PANEL} ha-button[data-act='ed-cancel']").click()
+        await page.locator(f"{PANEL} ha-button[data-act='ed-cancel-yes']").click()
+        await page.locator(f"{PANEL} ha-button[data-act='plan-mode'][data-key='yaml']").click()
+        await instance.set_door(api, BEDROOM_DOOR, "off")
+
+    await checks.run(
+        "a door's contact sensor: shut and open on the card and the page", door_contacts
+    )
 
     async def users_get_what_the_card_draws() -> None:
         token = await api.login(*USER)

@@ -10,6 +10,7 @@ What it is for, for example:
 - a person counts as home while a scanner hears their phone, with the *Presence* tracker;
 - an automation follows a tracker from room to room through Home Assistant's areas;
 - play back where a tag was over the last days, on the plan;
+- see on the plan which doors are open, from their contact sensors;
 - get notified when a Bluetooth proxy goes quiet.
 
 ## Screenshots
@@ -38,7 +39,7 @@ The card on a dashboard in the sizes its space allows (more of it under [The car
 
 <img src="docs/screenshots/card.png" alt="The card five times: one line with the trackers and their rooms, a list in single lines, a list with a room below each name, and half as wide a list and one line with the number at home" width="500">
 
-<img src="docs/screenshots/card-plan.png" alt="The card as a plan: the rooms of a flat with the key tag in the living room and the phone in the kitchen" width="700">
+<img src="docs/screenshots/card-plan.png" alt="The card as a plan: the rooms of a flat with the key tag in the living room and the phone in the kitchen, the kitchen door open with its swing, the bedroom door shut and a sliding door to the hall" width="700">
 
 The page on a phone in dark mode:
 
@@ -128,14 +129,14 @@ A scanner or a tracker is taken off the plan with **Remove** in its details, aft
 - **Timeline** (once *Days kept* is above 0): a bar next to the plan with newer moments at the top and a bar per tracker where it was seen. Drag it up to go back, tap it to jump to a moment, scroll with the mouse wheel, zoom with − and + from minutes to days. ▶ plays from the moment shown at the speed chosen, *Back to live* returns. The trackers on the plan show where they were then, with their way over the two minutes before.
 - **Keyboard:** where a point is to be placed (the place of a run, a scanner being moved, a test scanner), Tab reaches the plan and the arrow keys move the point, by 10 cm or with Shift by 1 m; on the coverage Enter places the test scanner.
 - **Numbers** follow the number format of your profile in Home Assistant, in the fields too; a field takes a point or a comma.
-- The buttons above the plan rotate it and switch the labels of rooms, scanners and trackers, per browser. Hovering a scanner or a tracker shows its readings.
+- The buttons above the plan rotate it and switch the labels of rooms, scanners and trackers, per browser. Hovering a scanner or a tracker shows its readings, hovering a door with a contact sensor its name and state.
 
 ### The card
 
 The integration brings a dashboard card, "BLE Floorplan" in the card picker (`custom:ble-floorplan-card`). It is for every user: it changes nothing and shows nothing that only administrators should see. It has two views (`mode`):
 
 - **`overview`** (the default) reads entities only: every tracker with the room it is in, and how many trackers are home. A room linked to a Home Assistant area reads as the area is named. A tap on a tracker opens Home Assistant's own dialog of its *Room* sensor. Paused trackers are left out.
-- **`plan`** shows the floor plan with the trackers live. Pinch with two fingers, Ctrl and the mouse wheel, a trackpad pinch or the buttons in the corner zoom it; zoomed in, drag to move it; a plan of several levels has a switch in its corner. Hovering or tapping a tracker shows its name and its room; an administrator also gets its distance circles and the distance and signal strength at every scanner. The positions are in no entity (each would write a row to the recorder every second), so this view, and only this one, uses the subscription `ble_floorplan/subscribe` ([WebSocket commands](#websocket-commands)), which is open to every user and changes nothing. While the integration is not loaded, the view says so and tries again every 30 seconds.
+- **`plan`** shows the floor plan with the trackers live. Pinch with two fingers, Ctrl and the mouse wheel, a trackpad pinch or the buttons in the corner zoom it; zoomed in, drag to move it; a plan of several levels has a switch in its corner. Hovering or tapping a tracker shows its name and its room; an administrator also gets its distance circles and the distance and signal strength at every scanner. A door with a contact sensor is drawn open or shut; a tap on it opens Home Assistant's dialog of the sensor. The positions are in no entity (each would write a row to the recorder every second), so this view, and only this one, uses the subscription `ble_floorplan/subscribe` ([WebSocket commands](#websocket-commands)), which is open to every user and changes nothing. While the integration is not loaded, the view says so and tries again every 30 seconds.
 
 The overview is as high as what it shows. Given fewer rows in a sections view, it shows what fits, in this order: the trackers at home with their rooms, how many are home, the trackers that are away, the unreachable scanners. Large is a list with the room below each name, medium a list in single lines, small one line: the trackers with their rooms, or the number at home where that is too long. `size` sets a size instead.
 
@@ -257,7 +258,7 @@ The settings are on two pages of *Setup*: *Positioning* (signal, motion, room ch
 
 ### The floor plan
 
-The floor plan is drawn under *Setup → Floor plan*. At the top, **Draw** or **YAML** chooses one of the two ways to edit it; the page keeps the choice and locks it while changes are unsaved. The drawing has tools for rectangular and polygon rooms, doors (tap a wall), stairs and a selection tool that moves rooms and stairs, drags their corners and adds corners in the middle of an edge. A room's name, area, floor, kind (zone, outdoor) and whether it is relevant for tracking are set beside the plan; **Undo** goes back step by step, **Save** writes the drawing, **Discard** asks before it drops the changes. Corners snap to a 5 cm grid and to the corners of the rooms nearby, also of the floor below, which is drawn faintly underneath.
+The floor plan is drawn under *Setup → Floor plan*. At the top, **Draw** or **YAML** chooses one of the two ways to edit it; the page keeps the choice and locks it while changes are unsaved. The drawing has tools for rectangular and polygon rooms, doors (tap a wall), stairs and a selection tool that moves rooms and stairs, drags their corners and adds corners in the middle of an edge. A room's name, area, floor, kind (zone, outdoor) and whether it is relevant for tracking are set beside the plan, a door's kind, width, floor and contact sensor (*Door contact*) too, and two buttons turn its leaves; **Undo** goes back step by step, **Save** writes the drawing, **Discard** asks before it drops the changes. Corners snap to a 5 cm grid and to the corners of the rooms nearby, also of the floor below, which is drawn faintly underneath.
 
 With **YAML**, the same plan is edited as text. Everything is in metres; the origin is the top left corner and y grows downwards. Numbers must be finite.
 
@@ -286,9 +287,18 @@ rooms:
     tracked: false             # optional: left out of the coverage, the scanners' contribution and the guide for runs
 openings:                      # doors and open passages, as a line on a wall
   - [6, 1, 6, 2.5]
+  - line: [3, 5, 4, 5]         # a door drawn like on a building plan
+    kind: swing                # passage, swing, double or sliding
+    hinge: end                 # the end of the line its hinges are on: start (default) or end
+    side: right                # the side it opens to: left (default) or right
+    door: binary_sensor.bedroom_door   # its contact sensor: the plan shows it open or shut
 ```
 
 Room labels also take `lx`, `ly` (position), `fs` (font size), `rot` (rotation) and `label: false`. Of overlapping rooms the one drawn last wins; zones win over the rooms they lie in. Walls are the outlines of the rooms; a tracker passes them only where an opening lies on them, so add every door and open passage.
+
+An opening with a `kind` is drawn like on a building plan: a `passage` as a gap in the wall, a `swing` door as a leaf on its hinges with the arc it swings through, a `double` door as two leaves, a `sliding` door as a leaf beside the opening along the wall. `hinge` tells which end of the line the hinges are on (a sliding door opens towards it), `side` to which side of the line, walked from its first to its second point, the door opens. In the drawing, *Kind* sets it, and **Swap hinges** and **Flip opening side** turn the door until it looks right; a new door is a swing door. An opening without a kind is drawn as a thin dashed line.
+
+A door with a contact sensor (`door`, a binary sensor; in the drawing *Door contact*) is drawn shut, its leaves in the opening, while the sensor says closed, and open in the colour of an open door while it says open. Without a sensor, or while it is unknown or unavailable, a door is drawn open, as building plans do. On the card a tap on the door opens the sensor's dialog. Where a tracker may go depends neither on the kind nor on the sensor: every opening counts as passable.
 
 A room with `tracked: false` (*Relevant for tracking* off in the drawing) is a place nobody needs to be found in, such as a terrace: trackers are still placed in it and its name still shows on the *Room* sensor, but its cells are left out of the coverage (model and measurement), and so of the scanners' contribution, and the guide does not ask for runs there. It is drawn faintly.
 
@@ -308,6 +318,7 @@ rooms:
   - {name: Bedroom, x: 0, y: 0, w: 6, h: 5, floor: og}
 openings:
   - [6, 1, 6, 2.5, og]          # the fifth value is the floor; without it, the first floor
+  - {line: [3, 5, 4, 5], floor: og, kind: swing, door: binary_sensor.office_door}
 stairs:
   - {floor: eg, to: og, x: 4, y: 3, w: 1.5, h: 1.5}
 ```
@@ -499,7 +510,7 @@ scripts/check.sh
 
 `scripts/check.sh` runs what CI runs: ruff, the changelog and translation checks, mypy, the tests with full coverage, the page checks and hassfest in Docker. The page check is not part of CI: run `scripts/check.sh` before a release that changes the page.
 
-The page checks start a throwaway Home Assistant with a made-up flat, reachable from this machine only. Made-up scanners (`scripts/panel/demo_ble`) hear made-up trackers, so the plan shows them where they are; no Bluetooth radio is touched. The checks drive the page and the card in a headless browser (plan and version, Home Assistant's frame with the five areas and the tab of each page, the stamp, Refresh and the cog on every page and subpage, the old addresses, trackers, subpages, ha-form edits, the confirmation before removing, the settings rows with their (i) and one save button, calibration, timeline, coverage, the scanner quality, the setup overview and the notices, the card for a user without administrator rights in the sizes its space allows and as a plan, phone width, dark mode, no page, no addresses and no readings for non-administrators) and stop Home Assistant again. They need their own environment:
+The page checks start a throwaway Home Assistant with a made-up flat, reachable from this machine only. Made-up scanners (`scripts/panel/demo_ble`) hear made-up trackers, so the plan shows them where they are; no Bluetooth radio is touched. The checks drive the page and the card in a headless browser (plan and version, Home Assistant's frame with the five areas and the tab of each page, the stamp, Refresh and the cog on every page and subpage, the old addresses, trackers, subpages, ha-form edits, the confirmation before removing, the settings rows with their (i) and one save button, calibration, timeline, coverage, the scanner quality, the setup overview and the notices, the drawing, door contacts, the card for a user without administrator rights in the sizes its space allows and as a plan, phone width, dark mode, no page, no addresses and no readings for non-administrators) and stop Home Assistant again. They need their own environment:
 
 ```bash
 uv venv --python 3.14 .venv-panel && uv pip install --python .venv-panel/bin/python -r requirements_panel.txt

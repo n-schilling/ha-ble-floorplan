@@ -273,6 +273,53 @@ def test_with_pair_offsets_and_settings() -> None:
         with_settings(plan, {"max_distance": 0})
 
 
+def test_door_with_a_contact_sensor() -> None:
+    """A door names its contact sensor in a mapping; the walls stay as for any opening."""
+    door = {"line": [6, 1, 6, 2.5], "door": "binary_sensor.kitchen_door"}
+    plan = make_plan(openings=[door, *FLOORPLAN["openings"][1:]])
+    assert plan.openings[0] == (
+        6, 1, 6, 2.5, "", "binary_sensor.kitchen_door", "", "start", "left"
+    )  # fmt: skip
+    assert plan.openings[1][5:] == ("", "", "start", "left")
+    data = plan.as_dict()
+    assert data["openings"][0] == door
+    assert data["openings"][1] == FLOORPLAN["openings"][1]
+    assert Floorplan.from_dict(data) == plan
+    assert plan.walls_between((5, 1.75), (7, 1.75)) == make_plan().walls_between(
+        (5, 1.75), (7, 1.75)
+    )
+
+
+def test_kind_of_opening() -> None:
+    """An opening tells its kind and how it opens; the defaults are left out when stored."""
+    sliding = {"line": [6, 1, 6, 2.5], "kind": "sliding", "hinge": "end", "side": "right"}
+    swing = {"line": [3, 5, 4, 5], "kind": "swing", "door": "binary_sensor.bedroom_door"}
+    plan = make_plan(openings=[sliding, swing, {"line": [6, 6, 6, 7]}])
+    assert plan.openings[0][5:] == ("", "sliding", "end", "right")
+    assert plan.openings[1][5:] == ("binary_sensor.bedroom_door", "swing", "start", "left")
+    data = plan.as_dict()["openings"]
+    assert data == [sliding, swing, [6, 6, 6, 7]]
+    assert Floorplan.from_dict(plan.as_dict()) == plan
+
+
+@pytest.mark.parametrize(
+    "opening",
+    [
+        {"line": [6, 1, 6, 2.5], "door": "light.kitchen"},
+        {"line": [6, 1, 6, 2.5], "kind": "revolving"},
+        {"line": [6, 1, 6, 2.5], "hinge": "middle"},
+        {"line": [6, 1, 6, 2.5], "side": "up"},
+        {"door": "binary_sensor.kitchen_door"},
+        {"line": [6, 1, 6], "door": "binary_sensor.kitchen_door"},
+        {"line": [6, 1, 6, 2.5], "door": "binary_sensor.kitchen_door", "width": 1},
+    ],
+)
+def test_invalid_door(opening: dict[str, Any]) -> None:
+    """A door's sensor is a binary sensor, its line four numbers, its kind and sides known."""
+    with pytest.raises(probatio.Invalid):
+        make_plan(openings=[opening])
+
+
 def test_move_through_walls_only_at_openings() -> None:
     """A step stays in its room, leaves through a door, heads for a door, or stops at a wall."""
     plan = make_plan()

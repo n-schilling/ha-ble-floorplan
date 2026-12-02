@@ -4,6 +4,11 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+
+- A door can name its contact sensor: in the drawing as *Door contact* beside the door, in the YAML as `{line: [x1, y1, x2, y2], door: binary_sensor.…}`. The page and the card draw the door shut or open as the sensor says; on the card a tap on it opens the sensor's dialog. Doors without a sensor, and plans saved before, stay as they are.
+- Doors are drawn like on a building plan: an opening has a kind (passage, door, double door, sliding door), the end its hinges are on and the side it opens to. A door swings open with its arc, or lies shut in the opening, as its contact says; without one it is drawn open. In the drawing, *Kind* sets it and two buttons swap the hinges and flip the side; a new door is a door on hinges. Openings without a kind look as before.
+
 ## [0.37.0] - 2026-11-28
 
 ### Added

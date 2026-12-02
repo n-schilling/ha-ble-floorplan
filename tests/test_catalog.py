@@ -128,6 +128,17 @@ def test_layout_round_trip() -> None:
     assert with_layout(plan, text) == left_out
     assert left_out.rooms[0].as_dict()["tracked"] is False
     assert "tracked" not in plan.rooms[0].as_dict()
+    # A door with its contact sensor
+    door = {"line": [6, 1, 6, 2.5], "door": "binary_sensor.kitchen_door"}
+    with_door = with_layout(
+        plan,
+        text.replace(
+            "- [6.0, 1.0, 6.0, 2.5]", "- {line: [6, 1, 6, 2.5], door: binary_sensor.kitchen_door}"
+        ),
+    )
+    assert with_door.as_dict()["openings"][0] == door
+    assert "door: binary_sensor.kitchen_door" in layout_yaml(with_door)
+    assert with_layout(plan, layout_yaml(with_door)) == with_door
     small = with_layout(plan, "rooms:\n  - {name: Studio, x: 0, y: 0, w: 4, h: 3}\n")
     assert [r.name for r in small.rooms] == ["Studio"]
     assert small.openings == ()

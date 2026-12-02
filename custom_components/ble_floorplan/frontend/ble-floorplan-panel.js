@@ -42,6 +42,8 @@ import {
   shownLevel,
   planInfo,
   planSvg,
+  DoorWatch,
+  withOpenings,
   snap,
   texts,
   toPlan,
@@ -160,6 +162,7 @@ if (!customElements.get("ble-floorplan-panel")) {
         }
       });
       this._plan = null;
+      this._doors = new DoorWatch();
       this._positions = {};
       this._offline = [];
       this._calibration = { active: null, runs: [] };
@@ -245,6 +248,8 @@ if (!customElements.get("ble-floorplan-panel")) {
       }
       // The frame and the forms need the new hass
       for (const el of this.shadowRoot.querySelectorAll("hass-tabs-subpage, ha-form")) el.hass = hass;
+      // A door's contact changes the map
+      if (this._doors.update(this._shownPlan, hass) && !first) this._update();
     }
 
     set narrow(narrow) {
@@ -358,7 +363,7 @@ if (!customElements.get("ble-floorplan-panel")) {
     _onEvent(event) {
       this._stamp = new Date();
       if (event.floorplan) {
-        this._plan = event.floorplan;
+        this._plan = withOpenings(event.floorplan);
         // A plan changed elsewhere: an untouched drawing starts from it
         if (this._editor.active && !this._editor.dirty) this._editor.start(this._plan);
         this._bounds = computeBounds(this._plan);
@@ -661,6 +666,11 @@ if (!customElements.get("ble-floorplan-panel")) {
       return this._zoom;
     }
 
+    _doorStates(plan) {
+      this._doors.update(plan, this._hass);
+      return this._doors.states;
+    }
+
     _scannerPos(s) {
       return (this._dragPos && this._dragPos[s.key]) || [s.x, s.y];
     }
@@ -696,6 +706,7 @@ if (!customElements.get("ble-floorplan-panel")) {
         labels: this._labels,
         positions: this._shownPositions(),
         offline: this._offline,
+        doors: this._doorStates(plan),
         scannerPos: (s) => this._scannerPos(s),
         circles: tab === "trackers" ? this._selTracker : null,
         openTracker: tab === "trackers" ? this._selTracker : tab === "measure" ? this._measure.tracker : null,
@@ -2125,7 +2136,7 @@ if (!customElements.get("ble-floorplan-panel")) {
         case "ed-save":
           this._call({ type: "ble_floorplan/set_layout", layout: this._editor.layout() }, (result) => {
             // Drawing goes on from what was saved
-            this._plan = result.floorplan;
+            this._plan = withOpenings(result.floorplan);
             this._bounds = computeBounds(this._plan);
             this._editor.start(this._plan);
             this._layout = result.yaml;
