@@ -80,6 +80,8 @@ def test_round_trip() -> None:
         "walls": True,
         "exterior_doors": True,
         "wall_tolerance": 0.5,
+        "closed_doors": False,
+        "door_hold_seconds": 60.0,
         "stairs_only": True,
         "floor_margin": 0.5,
         "floor_hold_seconds": 10.0,
@@ -354,6 +356,21 @@ def test_move_through_walls_only_at_openings() -> None:
     assert plan.move((12, 12), (5, 5), (5, 5)) == (5, 5)
     # Zones are no walls: the dining zone is crossed freely
     assert plan.move((2, 1), (4, 1), (4, 1)) == (4, 1)
+
+
+def test_closed_door_is_a_wall() -> None:
+    """A step does not pass a shut door: it heads for another door, or stops before the wall."""
+    plan = make_plan()
+    kitchen_door = plan.openings[0]
+    # Through the kitchen door, shut: towards the bedroom door instead
+    x, y = plan.move((5.5, 1.5), (6.5, 1.5), (7.0, 1.5), {kitchen_door})
+    assert x < 6
+    assert math.dist((x, y), (3.5, 5.0)) < math.dist((5.5, 1.5), (3.5, 5.0))
+    # Every door of the room shut: stopped 0.1 m before the wall
+    shut = set(plan.openings)
+    assert plan.move((5.0, 1.5), (7.0, 1.5), (7.0, 1.5), shut) == pytest.approx((5.9, 1.5))
+    # The other doors stay open
+    assert plan.move((5.5, 1.5), (6.5, 1.5), (7.0, 1.5), {plan.openings[1]}) == (6.5, 1.5)
 
 
 def test_wall_tolerance() -> None:

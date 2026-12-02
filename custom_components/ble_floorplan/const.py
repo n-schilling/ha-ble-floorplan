@@ -120,6 +120,9 @@ WALL_MERGE: Final = 0.25
 # A measured position at most this far behind a wall is noise: the shown one
 # stays in its room, sliding along the wall, and takes no way round by a door (m)
 DEFAULT_WALL_TOLERANCE: Final = 0.5
+# A door whose contact says closed counts as open this many seconds longer:
+# the shown position lags behind, and someone who shuts the door behind them is out
+DEFAULT_DOOR_HOLD_SECONDS: Final = 60.0
 # Height uncertainty: without its own range, a tracker is taken to be this far
 # above or below its height (m)
 DEFAULT_HEIGHT_SPREAD: Final = 0.4

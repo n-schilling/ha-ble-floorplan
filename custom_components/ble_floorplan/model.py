@@ -13,7 +13,7 @@ ground floor and the garage are one level, the upper floor another.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field, replace
 import math
 from typing import Any, Final, Self, cast
@@ -25,6 +25,7 @@ from homeassistant.helpers import config_validation as cv
 from .const import (
     DEFAULT_ATTENUATION,
     DEFAULT_AWAY_SECONDS,
+    DEFAULT_DOOR_HOLD_SECONDS,
     DEFAULT_FLOOR_HEIGHT,
     DEFAULT_FLOOR_HOLD_SECONDS,
     DEFAULT_FLOOR_LOSS,
@@ -305,6 +306,10 @@ SETTINGS_SCHEMA = probatio.Schema(
         probatio.Optional("exterior_doors", default=True): cv.boolean,
         probatio.Optional("wall_tolerance", default=DEFAULT_WALL_TOLERANCE): probatio.All(
             NUMBER, probatio.Range(min=0.0, max=3.0)
+        ),
+        probatio.Optional("closed_doors", default=False): cv.boolean,
+        probatio.Optional("door_hold_seconds", default=DEFAULT_DOOR_HOLD_SECONDS): probatio.All(
+            NUMBER, probatio.Range(min=0.0, max=600.0)
         ),
         probatio.Optional("stairs_only", default=True): cv.boolean,
         probatio.Optional("floor_margin", default=DEFAULT_FLOOR_MARGIN): probatio.All(
@@ -594,6 +599,10 @@ class Settings:
     exterior_doors: bool = True
     # A measured position at most this far behind a wall is noise: no way round by a door
     wall_tolerance: float = DEFAULT_WALL_TOLERANCE
+    # A door whose contact has said closed for door_hold_seconds is a wall to
+    # the shown position, as long as walls or exterior_doors hold it
+    closed_doors: bool = False
+    door_hold_seconds: float = DEFAULT_DOOR_HOLD_SECONDS
     # Another floor only over stairs joining the two, where the plan has any
     stairs_only: bool = True
     # Another floor once it fitted better by floor_margin for floor_hold_seconds
@@ -638,6 +647,8 @@ class Settings:
             "walls": self.walls,
             "exterior_doors": self.exterior_doors,
             "wall_tolerance": self.wall_tolerance,
+            "closed_doors": self.closed_doors,
+            "door_hold_seconds": self.door_hold_seconds,
             "stairs_only": self.stairs_only,
             "floor_margin": self.floor_margin,
             "floor_hold_seconds": self.floor_hold_seconds,
@@ -937,12 +948,12 @@ class Floorplan:
         """Return the room with walls (no zone) at the point; the one drawn last wins."""
         return next((r for r in reversed(self.rooms) if not r.zone and r.contains(x, y)), None)
 
-    def _on_opening(self, point: Point, floor: str) -> bool:
+    def _on_opening(self, point: Point, floor: str, shut: Collection[Opening] = ()) -> bool:
         return any(
             math.dist(point, closest_on_segment(point, (o[0], o[1]), (o[2], o[3])))
             <= DOOR_TOLERANCE
             for o in self.openings
-            if o[4] == floor
+            if o[4] == floor and o not in shut
         )
 
     def walls_between(self, a: Point, b: Point) -> int:
@@ -973,7 +984,9 @@ class Floorplan:
                 crossings.append(point)
         return len(crossings)
 
-    def move(self, start: Point, end: Point, target: Point) -> Point:
+    def move(
+        self, start: Point, end: Point, target: Point, shut: Collection[Opening] = ()
+    ) -> Point:
         """Return where a step from start towards end may go, given the walls.
 
         A step that stays in its room, or leaves it through an opening, is
@@ -987,7 +1000,7 @@ class Floorplan:
 
         walls holds the walls inside a building, exterior_doors those of a
         step that leaves its building (to the outside, an outdoor room or
-        another building).
+        another building). The openings in shut are closed doors: walls.
         """
         if (room := self.space_of(*start)) is None:
             return end
@@ -1008,7 +1021,7 @@ class Floorplan:
         if not hits:
             return end
         t, point = min(hits)
-        if self._on_opening(point, room.floor):
+        if self._on_opening(point, room.floor, shut):
             return end
         if not room.contains(*target) and (
             closest_on_outline(corners, *target)[1] <= settings.wall_tolerance
@@ -1018,6 +1031,7 @@ class Floorplan:
             ((o[0] + o[2]) / 2, (o[1] + o[3]) / 2)
             for o in self.openings
             if o[4] == room.floor
+            and o not in shut
             and closest_on_outline(corners, (o[0] + o[2]) / 2, (o[1] + o[3]) / 2)[1]
             <= DOOR_TOLERANCE
         ]

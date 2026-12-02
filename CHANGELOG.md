@@ -4,6 +4,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.39.0] - 2026-12-02
+
+### Added
+
+- Closed doors can be walls (*Closed doors are walls*, off by default): a door whose contact sensor has said closed for longer than *Door closed: open for* (60 s by default) is not passed by the shown position, so a tracker stays in a closed room instead of slipping through the wall. The delay covers the shown position's lag: someone who shuts a door behind them is not shut in on the plan. A sensor unknown or unavailable leaves the door open; presence does not depend on doors.
+
 ## [0.38.0] - 2026-12-02
 
 ### Added

@@ -48,8 +48,8 @@ import {
   texts,
   toPlan,
   trackerColor,
-} from "./ble-floorplan-plan.js?v=0.38.0";
-import { EDITOR_CSS, PlanEditor } from "./ble-floorplan-editor.js?v=0.38.0";
+} from "./ble-floorplan-plan.js?v=0.39.0";
+import { EDITOR_CSS, PlanEditor } from "./ble-floorplan-editor.js?v=0.39.0";
 
 if (!customElements.get("ble-floorplan-panel")) {
   const ROT_KEY = "ble-floorplan-panel-rot";
@@ -108,6 +108,8 @@ if (!customElements.get("ble-floorplan-panel")) {
     ["motion", "walls", "walls", "bool"],
     ["motion", "wall_tolerance", "wallTolerance", "num", "m"],
     ["motion", "exterior_doors", "exteriorDoors", "bool"],
+    ["motion", "closed_doors", "closedDoors", "bool"],
+    ["motion", "door_hold_seconds", "doorHold", "num", "s"],
     ["floorsSec", "stairs_only", "stairsOnly", "bool"],
     ["floorsSec", "floor_loss", "floorLoss", "num", "dB"],
     ["floorsSec", "floor_margin", "floorMargin", "num", "m"],

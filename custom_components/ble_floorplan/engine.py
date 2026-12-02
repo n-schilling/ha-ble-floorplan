@@ -7,13 +7,13 @@ room hysteresis off, the tests check them against its numbers.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 import math
 import statistics
 
 from .geometry import Point, closest_on_outline
-from .model import Floorplan
+from .model import Floorplan, Opening
 
 # At most this many scanners lose weight for contradicting the others
 ROBUST_PASSES = 2
@@ -215,16 +215,21 @@ class Smoother:
     jump_confirm_seconds; meanwhile the shown position holds. Once followed,
     the step is as large as if the raw position had been followed all along,
     but never faster than max_speed. With walls on, a step passes a wall only
-    through an opening: otherwise it heads for the best door of the room, or
-    stops before the wall.
+    through an opening that is not a closed door: otherwise it heads for the
+    best door of the room, or stops before the wall.
     """
 
     def __init__(self) -> None:
         """Initialize the smoother."""
         self._state: dict[str, _Smoothed] = {}
 
-    def smooth(self, key: str, raw: Point, now: float, plan: Floorplan) -> Point:
-        """Return the smoothed position of the tracker for the raw position at now."""
+    def smooth(
+        self, key: str, raw: Point, now: float, plan: Floorplan, shut: Collection[Opening] = ()
+    ) -> Point:
+        """Return the smoothed position of the tracker for the raw position at now.
+
+        The openings in shut are closed doors: the position does not pass them.
+        """
         prev = self._state.get(key)
         if prev is None:
             self._state[key] = _Smoothed(raw[0], raw[1], now)
@@ -253,7 +258,7 @@ class Smoother:
                 scale = limit / math.hypot(sx, sy)
                 sx *= scale
                 sy *= scale
-            x, y = plan.move((prev.x, prev.y), (x + sx, y + sy), raw)
+            x, y = plan.move((prev.x, prev.y), (x + sx, y + sy), raw, shut)
         x, y = plan.clamp(x, y)
         prev.x, prev.y, prev.time = x, y, now
         return (x, y)

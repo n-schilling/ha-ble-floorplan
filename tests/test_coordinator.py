@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from freezegun.api import FrozenDateTimeFactory
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -442,3 +443,27 @@ async def test_wall_loss(
     assert second.readings["bedroom"].distance < 5.0
     # The living room scanner sees the tag in its own room: unchanged
     assert second.readings["living"].distance == pytest.approx(2.0)
+
+
+async def test_shut_doors(
+    hass: HomeAssistant, entry: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    """A door counts as shut once its contact has said closed for the hold time; unknown is open."""
+    coordinator = entry.runtime_data.coordinator
+    doors = {
+        "binary_sensor.kitchen_door": [6, 1, 6, 2.5],
+        "binary_sensor.bedroom_door": [3, 5, 4, 5],
+        "binary_sensor.hall_door": [6, 6, 6, 7],
+    }
+    openings = [{"line": line, "door": door} for door, line in doors.items()]
+    plan = make_plan(openings=openings, settings={"closed_doors": True, "door_hold_seconds": 60})
+    hass.states.async_set("binary_sensor.kitchen_door", "off")
+    hass.states.async_set("binary_sensor.bedroom_door", "on")
+    hass.states.async_set("binary_sensor.hall_door", "unavailable")
+    # Just closed: still open for the hold time
+    assert coordinator._shut_doors(plan) == frozenset()
+    freezer.tick(61)
+    assert coordinator._shut_doors(plan) == {plan.openings[0]}
+    # Off, nothing is shut
+    off = make_plan(openings=openings)
+    assert coordinator._shut_doors(off) == frozenset()

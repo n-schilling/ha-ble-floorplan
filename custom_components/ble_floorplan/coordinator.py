@@ -11,6 +11,7 @@ from typing import Any
 
 from homeassistant.components.bluetooth import MONOTONIC_TIME, async_scanner_devices_by_address
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import STATE_OFF
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
@@ -40,7 +41,7 @@ from .engine import (
 )
 from .geometry import Point
 from .history import HistoryStore
-from .model import Floorplan, Tracker, with_calibration
+from .model import Floorplan, Opening, Tracker, with_calibration
 from .quality import Heard as QualityHeard, QualityTracker
 from .solver import CalibrationError, fit_tracker
 from .store import FloorplanStore
@@ -201,6 +202,7 @@ class FloorplanCoordinator(DataUpdateCoordinator[Positions]):
         if self._started is None:
             self._started = now
         sources = {s.source: s.key for s in plan.scanners if not s.paused}
+        shut = self._shut_doors(plan)
         positions: Positions = {}
         for tracker in plan.trackers:
             if tracker.paused:
@@ -215,7 +217,7 @@ class FloorplanCoordinator(DataUpdateCoordinator[Positions]):
             address = self._address_of(tracker)
             if address is not None:
                 self._collect(tracker.key, address, sources)
-            position = self._locate(tracker, address, now, plan)
+            position = self._locate(tracker, address, now, plan, shut)
             if position.seen:
                 self._last_seen[tracker.key] = now
                 self._last_place[tracker.key] = (position.room, position.floor, position.level)
@@ -234,6 +236,27 @@ class FloorplanCoordinator(DataUpdateCoordinator[Positions]):
                 position = replace(position, room=room, floor=floor, level=level)
             positions[tracker.key] = replace(position, present=present)
         return positions
+
+    def _shut_doors(self, plan: Floorplan) -> frozenset[Opening]:
+        """Return the doors the shown positions may not pass: closed long enough.
+
+        A contact that says closed holds the door shut once door_hold_seconds
+        passed since it closed; a contact unknown or unavailable leaves it open.
+        """
+        settings = plan.settings
+        if not settings.closed_doors:
+            return frozenset()
+        now = dt_util.utcnow()
+        shut = set()
+        for opening in plan.openings:
+            state = self.hass.states.get(opening[5]) if opening[5] else None
+            if (
+                state is not None
+                and state.state == STATE_OFF
+                and (now - state.last_changed).total_seconds() >= settings.door_hold_seconds
+            ):
+                shut.add(opening)
+        return frozenset(shut)
 
     def _forget(self, key: str) -> None:
         """Start the tracker afresh: no smoothing, room or level carried over."""
@@ -344,7 +367,12 @@ class FloorplanCoordinator(DataUpdateCoordinator[Positions]):
                 self.calibration.add_sample(sources[scanner.source], sample[0], sample[1])
 
     def _locate(
-        self, tracker: Tracker, address: str | None, now: float, plan: Floorplan
+        self,
+        tracker: Tracker,
+        address: str | None,
+        now: float,
+        plan: Floorplan,
+        shut: frozenset[Opening] = frozenset(),
     ) -> TrackerPosition:
         """Turn the collected samples of a tracker into a position.
 
@@ -411,7 +439,7 @@ class FloorplanCoordinator(DataUpdateCoordinator[Positions]):
             ],
             raw,
         )
-        x, y = self._smoother.smooth(tracker.key, raw, now, level_plan)
+        x, y = self._smoother.smooth(tracker.key, raw, now, level_plan, shut)
         room = self._rooms.room(tracker.key, x, y, now, level_plan)
         floor = next((r.floor for r in level_plan.rooms if r.name == room), None)
         return TrackerPosition(
