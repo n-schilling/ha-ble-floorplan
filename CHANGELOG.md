@@ -4,6 +4,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.38.0] - 2026-12-02
+
 ### Added
 
 - A door can name its contact sensor: in the drawing as *Door contact* beside the door, in the YAML as `{line: [x1, y1, x2, y2], door: binary_sensor.…}`. The page and the card draw the door shut or open as the sensor says; on the card a tap on it opens the sensor's dialog. Doors without a sensor, and plans saved before, stay as they are.
