@@ -1,11 +1,11 @@
 # Test harness pinned to the Home Assistant release the integration is tested against
-pytest-homeassistant==2026.11.1
+pytest-homeassistant==2026.12.0
 # Requirements of the core integrations this one uses (bluetooth, usb, hassio) that the
 # harness leaves out, at the versions this Home Assistant release pins
-dbus-fast==5.0.22
+dbus-fast==5.2.0
 aiousbwatcher==1.1.2
 serialx==1.15.1
-aiohasupervisor==0.8.1
+aiohasupervisor==0.11.0
 ruff==0.17.6
 mypy==2.4.1
 types-PyYAML==6.0.12.20261122

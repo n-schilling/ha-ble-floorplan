@@ -465,7 +465,7 @@ A tracker whose Private BLE Device was removed from Home Assistant raises a repa
 
 ## Installation
 
-BLE Floorplan is part of the official catalog of the [Home Assistant Marketplace](https://www.home-assistant.io/integrations/marketplace/): you find it there by its name, with nothing to add first. There are three ways to install it, and each one is complete in itself. All need Home Assistant 2026.11 or later, with the Bluetooth integration, and nothing outside Home Assistant.
+BLE Floorplan is part of the official catalog of the [Home Assistant Marketplace](https://www.home-assistant.io/integrations/marketplace/): you find it there by its name, with nothing to add first. There are three ways to install it, and each one is complete in itself. All need Home Assistant 2026.12 or later, with the Bluetooth integration, and nothing outside Home Assistant.
 
 ### Easy installation
 
