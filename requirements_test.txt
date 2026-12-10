@@ -8,5 +8,5 @@ serialx==1.15.1
 aiohasupervisor==0.11.0
 ruff==0.17.6
 mypy==2.4.1
-types-PyYAML==6.0.12.20261122
+types-PyYAML==6.0.12.20261206
 pytest-cov==7.1.0
