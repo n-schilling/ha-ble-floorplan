@@ -1231,6 +1231,38 @@ async def check_page(
 
     await checks.run("a guided run shows its progress and ends by itself", guided_run)
 
+    async def remove_outdated() -> None:
+        # The warning's button asks first; Cancel keeps the runs, the confirmation
+        # deletes the one from another setup and leaves the others
+        await _goto(page, instance, "calibration/runs")
+        warning = page.locator(
+            f"{PANEL} ha-alert[alert-type='warning']", has_text="another scanner setup"
+        )
+        await warning.locator("ha-button[data-act='cal-stale']").click()
+        await page.locator(f"{PANEL} ha-button[data-act='cal-stale-cancel']").click()
+        await page.locator(f"{PANEL} ha-button[data-act='cal-stale-cancel']").wait_for(
+            state="detached"
+        )
+        reply = await api.ws(instance.token, {"type": "ble_floorplan/calibration/list"})
+        expect(len(reply["result"]["runs"]) == 3, "cancel deleted runs")
+        await warning.locator("ha-button[data-act='cal-stale']").click()
+        if shots is not None:
+            await _settle(page)
+            await page.screenshot(path=str(shots / "calibration-outdated.png"))
+        await page.locator(f"{PANEL} ha-button[data-act='cal-stale-ok']").click()
+        await page.locator(
+            f"{PANEL} ha-alert[alert-type='success']", has_text="Outdated runs deleted: 1"
+        ).wait_for()
+        await warning.wait_for(state="detached")
+        expect(
+            await page.locator(f"{PANEL} table.runs .setup.changed").count() == 0,
+            "a run still marked changed",
+        )
+        reply = await api.ws(instance.token, {"type": "ble_floorplan/calibration/list"})
+        expect(len(reply["result"]["runs"]) == 2, str(reply["result"]["runs"]))
+
+    await checks.run("outdated calibration runs are removed after a confirmation", remove_outdated)
+
     async def clear_runs() -> None:
         # Delete all asks first; Cancel keeps the runs
         await _goto(page, instance, "calibration/runs")
@@ -1240,7 +1272,7 @@ async def check_page(
             state="detached"
         )
         reply = await api.ws(instance.token, {"type": "ble_floorplan/calibration/list"})
-        expect(len(reply["result"]["runs"]) == 3, "cancel deleted runs")
+        expect(len(reply["result"]["runs"]) == 2, "cancel deleted runs")
         await page.locator(f"{PANEL} ha-button[data-act='cal-clear']").click()
         await page.locator(f"{PANEL} ha-button[data-act='cal-clear-ok']").click()
         await page.locator(f"{PANEL} table.runs").wait_for(state="detached")

@@ -122,6 +122,7 @@ async def test_commands(hass: HomeAssistant, entry: MockConfigEntry) -> None:
             "calibration/list",
             "calibration/delete",
             "calibration/clear",
+            "calibration/delete_stale",
             "calibration/solve",
             "calibration/apply",
             "calibration/fit",

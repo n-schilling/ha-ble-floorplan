@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import timedelta
 import math
 from typing import Any
@@ -21,6 +22,7 @@ from custom_components.ble_floorplan.const import (
     WS_CALIBRATION_APPLY,
     WS_CALIBRATION_CLEAR,
     WS_CALIBRATION_DELETE,
+    WS_CALIBRATION_DELETE_STALE,
     WS_CALIBRATION_FIT,
     WS_CALIBRATION_LIST,
     WS_CALIBRATION_SOLVE,
@@ -63,6 +65,7 @@ CALIBRATION_MESSAGES: list[dict[str, Any]] = [
     {"type": WS_CALIBRATION_LIST},
     {"type": WS_CALIBRATION_DELETE, "run_id": "x"},
     {"type": WS_CALIBRATION_CLEAR},
+    {"type": WS_CALIBRATION_DELETE_STALE},
     {"type": WS_CALIBRATION_SOLVE},
     {"type": WS_CALIBRATION_APPLY, "trackers": {"tag": -50}},
     {"type": WS_CALIBRATION_FIT, "tracker": "tag"},
@@ -827,6 +830,62 @@ async def test_calibration_delete_refits(
     assert msg["result"]["fit"]["ref_power"]["new"] == -62.0
     tag = runtime.store.plan.tracker("tag")
     assert tag is not None and tag.ref_power == -62.0
+
+
+async def test_calibration_delete_stale(
+    hass: HomeAssistant, entry: MockConfigEntry, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Runs from another scanner setup go and their trackers are fitted from the runs left.
+
+    A run that does not tell its setup stays, and so does a going one; a
+    tracker without a run left keeps its values.
+    """
+    client = await hass_ws_client(hass)
+    runtime = entry.runtime_data
+    plan = runtime.store.plan
+    now = {"living": (1.0, 1.0, 0.8), "kitchen": (9.0, 1.0, 2.0), "bedroom": (1.0, 8.0, 0.5)}
+    moved = now | {"kitchen": (7.0, 1.0, 2.0)}
+    good = replace(synthetic_run(plan, "good", "tag", 2.0, 2.0, -62.0, {}), scanners=now)
+    old = replace(synthetic_run(plan, "old", "tag", 2.0, 2.0, -80.0, {}), scanners=moved)
+    unknown = synthetic_run(plan, "unknown", "phone", 3.0, 3.0, -60.0, {})
+    lone = replace(synthetic_run(plan, "lone", "phone", 3.0, 3.0, -90.0, {}), scanners=moved)
+    runtime.calibration.runs.extend([good, old, unknown, lone])
+    going = await runtime.calibration.async_start("tag", 5.0, 5.0, 0.3, 1000.0, scanners=moved)
+
+    await client.send_json_auto_id({"type": WS_CALIBRATION_DELETE_STALE})
+    msg = await client.receive_json()
+    assert msg["success"], msg
+    assert msg["result"]["deleted"] == 2
+    assert [r["id"] for r in msg["result"]["runs"]] == ["good", "unknown", going.id]
+    assert msg["result"]["fits"]["tag"]["ref_power"]["new"] == -62.0
+    assert msg["result"]["fits"]["phone"]["ref_power"]["new"] == -60.0
+    tag = runtime.store.plan.tracker("tag")
+    assert tag is not None and tag.ref_power == -62.0
+
+    # Nothing outdated left: nothing to delete, nothing fitted
+    await client.send_json_auto_id({"type": WS_CALIBRATION_DELETE_STALE})
+    msg = await client.receive_json()
+    assert msg["result"]["deleted"] == 0
+    assert msg["result"]["fits"] == {}
+
+
+async def test_calibration_delete_stale_keeps_values(
+    hass: HomeAssistant, entry: MockConfigEntry, hass_ws_client: WebSocketGenerator
+) -> None:
+    """A tracker whose only run was outdated keeps its values."""
+    client = await hass_ws_client(hass)
+    runtime = entry.runtime_data
+    plan = runtime.store.plan
+    before = plan.tracker("tag")
+    moved = {"living": (4.0, 1.0, 0.8), "kitchen": (9.0, 1.0, 2.0), "bedroom": (1.0, 8.0, 0.5)}
+    runtime.calibration.runs.append(
+        replace(synthetic_run(plan, "old", "tag", 2.0, 2.0, -80.0, {}), scanners=moved)
+    )
+    await client.send_json_auto_id({"type": WS_CALIBRATION_DELETE_STALE})
+    msg = await client.receive_json()
+    assert msg["result"]["deleted"] == 1
+    assert msg["result"]["fits"] == {"tag": None}
+    assert runtime.store.plan.tracker("tag") == before
 
 
 async def test_rename_tracker(

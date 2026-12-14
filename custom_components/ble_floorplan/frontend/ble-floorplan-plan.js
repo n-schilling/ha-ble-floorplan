@@ -2,7 +2,7 @@
 // the floor plan with its scanners and trackers, the hover tooltip and the
 // icons. The plan comes from the integration over the WebSocket API; this
 // module only turns it into SVG.
-export const VERSION = "0.40.0";
+export const VERSION = "0.41.0";
 
 export const esc = (v) =>
   String(v ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
@@ -91,6 +91,8 @@ const TEXTS = {
     staleRuns: "{n} of {m} runs were measured with another scanner setup: scanners moved, added or removed since. Their values no longer fit; delete them and measure again.",
     unknownRuns: "{n} of {m} runs are older than the record of the scanner setup: whether it changed since is not known.",
     confirmClear: "Delete all {n} runs? The values saved from them stay until you measure again.", cleared: "All runs deleted.",
+    staleDelete: "Remove outdated", confirmStale: "Delete the outdated runs ({n})? The values of the devices measured in them are worked out anew from their other runs; a device without another run keeps its values.",
+    staleDeleted: "Outdated runs deleted: {n}.", staleRefit: " Values worked out anew: {names}.",
     samples: "samples", rotation: "Rotation",
     noPlan: "No floor plan yet: an administrator sets it up in BLE Floorplan in the sidebar.",
     notLoaded: "BLE Floorplan is not set up.", unknown: "–",
@@ -259,6 +261,8 @@ const TEXTS = {
     staleRuns: "{n} von {m} Messläufen stammen von einem anderen Scanner-Aufbau: Seither wurden Scanner verschoben, hinzugefügt oder entfernt. Ihre Werte passen nicht mehr; am besten löschen und neu messen.",
     unknownRuns: "{n} von {m} Messläufen sind älter als die Aufzeichnung des Scanner-Aufbaus: Ob er sich seither geändert hat, ist nicht bekannt.",
     confirmClear: "Alle {n} Messläufe löschen? Die daraus gespeicherten Werte bleiben, bis du neu misst.", cleared: "Alle Messläufe gelöscht.",
+    staleDelete: "Veraltete entfernen", confirmStale: "Die veralteten Messläufe ({n}) löschen? Die Werte der darin gemessenen Geräte werden aus ihren übrigen Messläufen neu berechnet; ein Gerät ohne weiteren Messlauf behält seine Werte.",
+    staleDeleted: "Veraltete Messläufe gelöscht: {n}.", staleRefit: " Neu berechnet: {names}.",
     samples: "Messwerte", rotation: "Drehung",
     noPlan: "Noch kein Grundriss: Eine Administratorin oder ein Administrator richtet ihn in BLE Floorplan in der Seitenleiste ein.",
     notLoaded: "BLE Floorplan ist nicht eingerichtet.", unknown: "–",

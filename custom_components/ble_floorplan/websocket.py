@@ -45,6 +45,7 @@ from .const import (
     WS_CALIBRATION_APPLY,
     WS_CALIBRATION_CLEAR,
     WS_CALIBRATION_DELETE,
+    WS_CALIBRATION_DELETE_STALE,
     WS_CALIBRATION_FIT,
     WS_CALIBRATION_LIST,
     WS_CALIBRATION_SOLVE,
@@ -135,6 +136,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     async_register_command(hass, ws_calibration_stop)
     async_register_command(hass, ws_calibration_list)
     async_register_command(hass, ws_calibration_delete)
+    async_register_command(hass, ws_calibration_delete_stale)
     async_register_command(hass, ws_calibration_clear)
     async_register_command(hass, ws_calibration_solve)
     async_register_command(hass, ws_calibration_apply)
@@ -585,6 +587,34 @@ async def ws_calibration_delete(
     fit = None if run.running else await runtime.coordinator.async_fit_tracker(run.tracker)
     connection.send_result(
         msg["id"], {**runtime.calibration.as_event(runtime.store.plan), "fit": fit}
+    )
+
+
+@require_admin
+@websocket_command({probatio.Required("type"): WS_CALIBRATION_DELETE_STALE})
+@async_response
+async def ws_calibration_delete_stale(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Delete every run from another scanner setup; each tracker's values follow from its runs left.
+
+    A tracker without a run left keeps its values; its fit is None.
+    """
+    if (runtime := _runtime(hass)) is None:
+        connection.send_error(msg["id"], ERR_NOT_LOADED, "BLE Floorplan is not set up")
+        return
+    stale = await runtime.calibration.async_delete_stale(runtime.store.plan)
+    fits = {
+        tracker: await runtime.coordinator.async_fit_tracker(tracker)
+        for tracker in sorted({run.tracker for run in stale})
+    }
+    connection.send_result(
+        msg["id"],
+        {
+            **runtime.calibration.as_event(runtime.store.plan),
+            "deleted": len(stale),
+            "fits": fits,
+        },
     )
 
 

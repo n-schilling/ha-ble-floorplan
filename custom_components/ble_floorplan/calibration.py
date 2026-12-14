@@ -407,6 +407,19 @@ class CalibrationStore:
         self._notify()
         return True
 
+    async def async_delete_stale(self, plan: Floorplan) -> list[CalibrationRun]:
+        """Delete the finished runs made with the scanners standing otherwise; returns them.
+
+        A going run and one that does not tell how the scanners stood stay.
+        """
+        stale = [r for r in self.runs if not r.running and setup_matches(r, plan) is False]
+        if not stale:
+            return []
+        self.runs = [r for r in self.runs if r not in stale]
+        await self._async_save()
+        self._notify()
+        return stale
+
     async def async_clear(self) -> None:
         """Delete every run, the active one included."""
         self.runs = []

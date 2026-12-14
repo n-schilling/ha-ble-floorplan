@@ -4,6 +4,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.41.0] - 2026-12-14
+
+### Added
+
+- *Remove outdated* in the runs on the *Calibrate* tab: one click (after a confirmation) deletes every run measured with another scanner setup. Each device measured in them gets its reference power and pair corrections anew from its other runs; a device without another run keeps its values. Runs whose setup was not recorded stay. WebSocket command `ble_floorplan/calibration/delete_stale`.
+
 ## [0.40.0] - 2026-12-02
 
 ### Changed

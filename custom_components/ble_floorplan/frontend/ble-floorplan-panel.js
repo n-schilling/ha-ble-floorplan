@@ -48,8 +48,8 @@ import {
   texts,
   toPlan,
   trackerColor,
-} from "./ble-floorplan-plan.js?v=0.40.0";
-import { EDITOR_CSS, PlanEditor } from "./ble-floorplan-editor.js?v=0.40.0";
+} from "./ble-floorplan-plan.js?v=0.41.0";
+import { EDITOR_CSS, PlanEditor } from "./ble-floorplan-editor.js?v=0.41.0";
 
 if (!customElements.get("ble-floorplan-panel")) {
   const ROT_KEY = "ble-floorplan-panel-rot";
@@ -211,7 +211,7 @@ if (!customElements.get("ble-floorplan-panel")) {
       this._layout = null;
       // The next calibration run: tracker, height, true position
       this._measure = { tracker: null, height: null, x: null, y: null, auto: true };
-      this._cal = { fitN: false, fitWalls: false, proposal: null, confirmClear: false };
+      this._cal = { fitN: false, fitWalls: false, proposal: null, confirmClear: false, confirmStale: false };
       // The coverage: the map shown, for which tracker, the probe scanners, the
       // result and what it was fetched for; `stamp` asks for a fresh measurement
       this._cov = { mode: "model", tracker: ANY, probes: [], data: null, key: null, loading: false, stamp: 0, confirm: false };
@@ -1440,7 +1440,14 @@ if (!customElements.get("ble-floorplan-panel")) {
       const stale = setups.filter((x) => x.state === "changed").length;
       const unknown = setups.filter((x) => x.state === "unknown").length;
       const count = (text, n) => text.replace("{n}", n).replace("{m}", runs.length);
-      const hints = (stale ? this._alertHelp("warning", count(t.staleShort, stale), count(t.staleRuns, stale)) : "") +
+      const busy = this._busy ? " disabled" : "";
+      const hints = (stale ? this._alertHelp("warning", count(t.staleShort, stale), count(t.staleRuns, stale),
+        this._cal.confirmStale ? "" : `<ha-button appearance="plain" data-act="cal-stale"${busy}>${esc(t.staleDelete)}</ha-button>`) : "") +
+        (stale && this._cal.confirmStale
+          ? `<ha-alert alert-type="warning">${esc(t.confirmStale.replace("{n}", stale))}` +
+            `<ha-button slot="action" appearance="plain" data-act="cal-stale-cancel">${esc(t.cancel)}</ha-button>` +
+            `<ha-button slot="action" variant="danger" data-act="cal-stale-ok"${busy}>${esc(t.staleDelete)}</ha-button></ha-alert>`
+          : "") +
         (unknown ? this._alertHelp("info", count(t.unknownShort, unknown), count(t.unknownRuns, unknown)) : "") +
         (this._cal.confirmClear
           ? `<ha-alert alert-type="warning">${esc(t.confirmClear.replace("{n}", runs.length))}` +
@@ -2355,6 +2362,25 @@ if (!customElements.get("ble-floorplan-panel")) {
           this._cal.proposal = null;
           this._call({ type: "ble_floorplan/calibration/clear" }, () => {
             this._note = { kind: "ok", text: this._t.cleared };
+          });
+          return;
+        case "cal-stale":
+          this._cal.confirmStale = true;
+          this._render();
+          return;
+        case "cal-stale-cancel":
+          this._cal.confirmStale = false;
+          this._render();
+          return;
+        case "cal-stale-ok":
+          this._cal.confirmStale = false;
+          this._cal.proposal = null;
+          this._call({ type: "ble_floorplan/calibration/delete_stale" }, (result) => {
+            const t = this._t;
+            const names = Object.entries(result.fits || {}).filter(([, fit]) => fit)
+              .map(([key]) => this._plan.trackers.find((x) => x.key === key)?.name || key);
+            this._note = { kind: "ok", text: t.staleDeleted.replace("{n}", result.deleted) +
+              (names.length ? t.staleRefit.replace("{names}", names.join(", ")) : "") };
           });
           return;
         case "cal-delete":
