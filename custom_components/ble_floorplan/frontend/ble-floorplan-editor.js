@@ -12,7 +12,7 @@ import {
   roomPoints,
   snap,
   toPlan,
-} from "./ble-floorplan-plan.js?v=0.41.0";
+} from "./ble-floorplan-plan.js?v=0.41.1";
 
 // A door is this wide when placed, in metres
 const DOOR_WIDTH = 0.9;

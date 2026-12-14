@@ -4,6 +4,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.41.1] - 2026-12-14
+
+### Fixed
+
+- On a plan with several floors, the runs on the *Calibrate* tab could mark a run as measured with another scanner setup (and count it in the warning) although *Remove outdated* would keep it: the page compared a scanner's height without its floor's elevation. It now compares the height above the ground, as the integration does.
+
 ## [0.41.0] - 2026-12-14
 
 ### Added

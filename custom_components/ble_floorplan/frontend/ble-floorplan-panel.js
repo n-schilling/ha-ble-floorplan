@@ -48,8 +48,8 @@ import {
   texts,
   toPlan,
   trackerColor,
-} from "./ble-floorplan-plan.js?v=0.41.0";
-import { EDITOR_CSS, PlanEditor } from "./ble-floorplan-editor.js?v=0.41.0";
+} from "./ble-floorplan-plan.js?v=0.41.1";
+import { EDITOR_CSS, PlanEditor } from "./ble-floorplan-editor.js?v=0.41.1";
 
 if (!customElements.get("ble-floorplan-panel")) {
   const ROT_KEY = "ble-floorplan-panel-rot";
@@ -1542,7 +1542,8 @@ if (!customElements.get("ble-floorplan-panel")) {
         "", "", t.guideHint);
     }
 
-    // Whether the scanners stand as they did when the run started: same, changed (with what), unknown
+    // Whether the scanners stand as they did when the run started: same, changed (with what), unknown.
+    // A run keeps each scanner's height above the ground of the site: its floor's elevation and z
     _runSetup(r) {
       const t = this._t;
       if (!r.scanners) return { state: "unknown" };
@@ -1551,7 +1552,7 @@ if (!customElements.get("ble-floorplan-panel")) {
       for (const s of plan.scanners) {
         const p = r.scanners[s.key];
         if (!p) parts.push(t.setupAdded.replace("{name}", s.name));
-        else if (Math.abs(p[0] - s.x) > 0.05 || Math.abs(p[1] - s.y) > 0.05 || Math.abs(p[2] - s.z) > 0.05) {
+        else if (Math.abs(p[0] - s.x) > 0.05 || Math.abs(p[1] - s.y) > 0.05 || Math.abs(p[2] - (levelOfFloor(plan, s.floor) + s.z)) > 0.05) {
           parts.push(t.setupMoved.replace("{name}", s.name));
         }
       }

@@ -1231,6 +1231,27 @@ async def check_page(
 
     await checks.run("a guided run shows its progress and ends by itself", guided_run)
 
+    async def setup_on_upper_floor() -> None:
+        # A run keeps each scanner's height above the ground of the site, as the
+        # backend compares it: a scanner upstairs is unchanged at elevation + z
+        await _goto(page, instance, "calibration/runs")
+        result = await page.locator(PANEL).evaluate(
+            """el => {
+              const plan = {
+                floors: [{ key: "eg", elevation: 0 }, { key: "og", elevation: 2.8 }],
+                scanners: [{ key: "up", name: "Up", x: 1, y: 2, z: 1, floor: "og" },
+                           { key: "down", name: "Down", x: 3, y: 4, z: 1 }],
+              };
+              const check = (scanners) => el._runSetup.call({ _t: el._t, _plan: plan }, { scanners }).state;
+              return [check({ up: [1, 2, 3.8], down: [3, 4, 1] }), check({ up: [1, 2, 1], down: [3, 4, 1] })];
+            }"""
+        )
+        expect(result == ["same", "changed"], str(result))
+
+    await checks.run(
+        "a scanner upstairs counts at its height above the ground", setup_on_upper_floor
+    )
+
     async def remove_outdated() -> None:
         # The warning's button asks first; Cancel keeps the runs, the confirmation
         # deletes the one from another setup and leaves the others
