@@ -69,6 +69,24 @@ async def test_position_from_three_scanners(
     assert tag.as_dict()["readings"]["bedroom"]["distance"] == pytest.approx(5.0)
 
 
+async def test_scanner_source_in_lower_case(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    scanner_devices: ScannerDevices,
+    clock: Callable[[float], None],
+) -> None:
+    """A scanner reporting its source in lower case (SMLIGHT) is the plan's scanner."""
+    coordinator = entry.runtime_data.coordinator
+    living = FakeScanner(SCANNER_LIVING.lower(), "SLZB BLE proxy")
+    scanner_devices[TAG] = [scanner_device(living, TAG, -60, 1000.0)]
+    clock(1001.0)
+    await coordinator.async_refresh()
+    tag = coordinator.data["tag"]
+    assert tag.seen
+    assert tag.readings["living"].rssi == -60
+    assert tag.nearest == "living"
+
+
 async def test_window_median_and_dedupe(
     hass: HomeAssistant,
     entry: MockConfigEntry,

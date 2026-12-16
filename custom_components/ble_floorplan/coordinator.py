@@ -352,7 +352,10 @@ class FloorplanCoordinator(DataUpdateCoordinator[Positions]):
             stamp = scanner.discovered_device_timestamps.get(address)
             if stamp is None:
                 continue
-            samples = self._samples.setdefault((key, scanner.source), deque())
+            # The plan keeps a source in capitals; some scanners (SMLIGHT's
+            # BLE proxy) report theirs in lower case
+            source = scanner.source.upper()
+            samples = self._samples.setdefault((key, source), deque())
             if samples and stamp <= samples[-1][0]:
                 continue
             sample = (stamp, device.advertisement.rssi)
@@ -361,10 +364,10 @@ class FloorplanCoordinator(DataUpdateCoordinator[Positions]):
             # paused or not in the plan, whose samples _locate never reads
             while samples[0][0] < stamp - RSSI_WINDOW_SECONDS:
                 samples.popleft()
-            if scanner.source in sources:
-                self.quality.count(key, sources[scanner.source])
-            if run is not None and run.tracker == key and scanner.source in sources:
-                self.calibration.add_sample(sources[scanner.source], sample[0], sample[1])
+            if source in sources:
+                self.quality.count(key, sources[source])
+            if run is not None and run.tracker == key and source in sources:
+                self.calibration.add_sample(sources[source], sample[0], sample[1])
 
     def _locate(
         self,

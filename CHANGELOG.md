@@ -4,6 +4,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.41.2] - 2026-12-16
+
+### Fixed
+
+- A scanner that reports its address in lower case, such as the BLE proxy of an SMLIGHT SLZB coordinator, gave no readings: its advertisements were not matched to the scanner on the plan, which keeps the address in capitals. They now are, for positions, quality and calibration runs.
+
 ## [0.41.1] - 2026-12-14
 
 ### Fixed

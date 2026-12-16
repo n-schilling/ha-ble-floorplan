@@ -48,8 +48,8 @@ import {
   texts,
   toPlan,
   trackerColor,
-} from "./ble-floorplan-plan.js?v=0.41.1";
-import { EDITOR_CSS, PlanEditor } from "./ble-floorplan-editor.js?v=0.41.1";
+} from "./ble-floorplan-plan.js?v=0.41.2";
+import { EDITOR_CSS, PlanEditor } from "./ble-floorplan-editor.js?v=0.41.2";
 
 if (!customElements.get("ble-floorplan-panel")) {
   const ROT_KEY = "ble-floorplan-panel-rot";
