@@ -3,6 +3,6 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .venv/
+.venv-panel/
 .coverage
 custom_components/ble_floorplan/BUILD
-.venv-panel/
