@@ -313,6 +313,32 @@ async def test_add_and_remove_tracker(
     assert msg["error"]["code"] == "not_found"
 
 
+async def test_add_checks_the_name(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    devices: str,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """Adding takes the names setting them takes: not empty or blank, at most 80 characters."""
+    client = await hass_ws_client(hass)
+    commands = (
+        {"type": WS_ADD_SCANNER, "source": SCANNER_HALL},
+        {"type": WS_ADD_TRACKER, "address": KEYS},
+    )
+    for command in commands:
+        for name in ("", "   ", "x" * 81):
+            await client.send_json_auto_id({**command, "name": name})
+            msg = await client.receive_json()
+            assert msg["error"]["code"] == "invalid_format", (command["type"], name)
+    plan = entry.runtime_data.store.plan
+    assert plan.scanner("hall_proxy") is None and plan.tracker("keys") is None
+    for command in commands:
+        await client.send_json_auto_id({**command, "name": " " + "x" * 80 + " "})
+        msg = await client.receive_json()
+        assert msg["success"], msg
+        assert msg["result"]["name"] == "x" * 80
+
+
 async def test_layout_commands(
     hass: HomeAssistant, entry: MockConfigEntry, hass_ws_client: WebSocketGenerator
 ) -> None:

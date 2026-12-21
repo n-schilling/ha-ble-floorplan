@@ -806,7 +806,7 @@ async def ws_scanner_quality(
     {
         probatio.Required("type"): WS_ADD_SCANNER,
         probatio.Required("source"): cv.string,
-        probatio.Optional("name"): cv.string,
+        probatio.Optional("name"): NAME,
         probatio.Optional("z", default=1.0): NUMBER,
         probatio.Optional("floor"): cv.slug,
     }
@@ -843,7 +843,7 @@ async def ws_add_scanner(
         probatio.Required("type"): WS_ADD_TRACKER,
         probatio.Exclusive("address", "tracker"): cv.string,
         probatio.Exclusive("device_id", "tracker"): cv.string,
-        probatio.Required("name"): cv.string,
+        probatio.Required("name"): NAME,
         probatio.Optional("height", default=1.0): NUMBER,
     }
 )

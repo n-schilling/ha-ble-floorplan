@@ -11,6 +11,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - The page shows the version at the bottom, with no room kept for a commit.
 - The option *Position sensors* says where the coordinates are without it: on the page and in the timeline, not in attributes of the room sensor.
 
+### Fixed
+
+- Adding a scanner or a tracker (`add_scanner`, `add_tracker`) refuses an empty or blank name and one longer than 80 characters, as renaming does; names already saved stay as they are.
+
 ## [0.41.2] - 2026-12-16
 
 ### Fixed
