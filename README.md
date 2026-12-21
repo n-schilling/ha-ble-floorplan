@@ -517,7 +517,8 @@ scripts/check.sh
 The page checks start a throwaway Home Assistant with a made-up flat, reachable from this machine only. Made-up scanners (`scripts/panel/demo_ble`) hear made-up trackers, so the plan shows them where they are; no Bluetooth radio is touched. The checks drive the page and the card in a headless browser (plan and version, Home Assistant's frame with the five areas and the tab of each page, the stamp, Refresh and the cog on every page and subpage, the old addresses, trackers, subpages, ha-form edits, the confirmation before removing, the settings rows with their (i) and one save button, calibration, timeline, coverage, the scanner quality, the setup overview and the notices, the drawing, door contacts, the card for a user without administrator rights in the sizes its space allows and as a plan, phone width, dark mode, no page, no addresses and no readings for non-administrators) and stop Home Assistant again. They need their own environment:
 
 ```bash
-uv venv --python 3.14 .venv-panel && uv pip install --python .venv-panel/bin/python -r requirements_panel.txt
+uv venv --python 3.14 .venv-panel && uv pip install --python .venv-panel/bin/python -r requirements_panel.txt \
+  -c "https://raw.githubusercontent.com/home-assistant/core/$(sed -n 's/^homeassistant==//p' requirements_panel.txt)/homeassistant/package_constraints.txt"
 ```
 
 They use an installed Google Chrome, otherwise Playwright's Chromium (`.venv-panel/bin/python -m playwright install chromium`). The pictures in this README come from the same run; `--all-screenshots` keeps those of every check as well:
