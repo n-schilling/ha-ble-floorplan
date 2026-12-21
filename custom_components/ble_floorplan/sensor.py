@@ -192,8 +192,13 @@ class TrackersHomeSensor(CoordinatorEntity[FloorplanCoordinator], SensorEntity):
     async def async_added_to_hass(self) -> None:
         """Follow the registries."""
         await super().async_added_to_hass()
-        for event_type in (er.EVENT_ENTITY_REGISTRY_UPDATED, dr.EVENT_DEVICE_REGISTRY_UPDATED):
-            self.async_on_remove(self.hass.bus.async_listen(event_type, self._registry_changed))
+        bus = self.hass.bus
+        self.async_on_remove(
+            bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._registry_changed)
+        )
+        self.async_on_remove(
+            bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, self._registry_changed)
+        )
 
     @callback
     def _registry_changed(self, event: Event[Any]) -> None:

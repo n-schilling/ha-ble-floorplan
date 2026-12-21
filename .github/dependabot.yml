@@ -17,18 +17,6 @@ updates:
       python:
         patterns: ["*"]
     ignore:
-      # Pinned to what Home Assistant pins (package_constraints, hassio manifest);
-      # they move with homeassistant / pytest-homeassistant-custom-component, not on their own
-      - dependency-name: aiohasupervisor
-      - dependency-name: bleak
-      - dependency-name: bleak-retry-connector
-      - dependency-name: bluetooth-adapters
-      - dependency-name: bluetooth-auto-recovery
-      - dependency-name: bluetooth-data-tools
-      - dependency-name: habluetooth
-      - dependency-name: dbus-fast
-      - dependency-name: aiousbwatcher
-      - dependency-name: serialx
       # Home Assistant itself, its frontend and test harness: moved by hand with each HA release
       - dependency-name: homeassistant
       - dependency-name: home-assistant-frontend

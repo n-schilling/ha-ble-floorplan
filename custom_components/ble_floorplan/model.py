@@ -736,9 +736,11 @@ PLAIN: Final = ("", "", "start", "left")
 def _opening(data: list[Any] | dict[str, Any], first: str) -> Opening:
     """Return an opening as the plan keeps it, on the first floor unless it names one."""
     if isinstance(data, dict):
+        x1, y1, x2, y2 = data["line"]
         door = (data.get("door", ""), data.get("kind", ""), data["hinge"], data["side"])
-        return (*data["line"], data.get("floor") or first, *door)
-    return (*data[:4], data[4] if len(data) == 5 else first, *PLAIN)
+        return (x1, y1, x2, y2, data.get("floor") or first, *door)
+    x1, y1, x2, y2 = data[:4]
+    return (x1, y1, x2, y2, data[4] if len(data) == 5 else first, *PLAIN)
 
 
 def _opening_data(o: Opening) -> list[Any] | dict[str, Any]:
