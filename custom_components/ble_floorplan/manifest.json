@@ -8,6 +8,9 @@
     "private_ble_device",
     "recorder"
   ],
+  "categories": [
+    "presence_location.trackers"
+  ],
   "codeowners": [
     "@n-schilling"
   ],
