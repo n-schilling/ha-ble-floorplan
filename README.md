@@ -118,7 +118,9 @@ Most pages show the plan with the trackers live and the details next to it. The 
 2. **Add the scanners** under *Devices → Scanners*. *Add scanner* offers every Bluetooth scanner Home Assistant knows. Choose one, set the height it is mounted at and **Add**. The page goes straight on to placing it: tap the plan where it is, or drag it, and **Save**.
 3. **Add the trackers** under *Devices → Trackers*. *Add tracker* offers the Private BLE Devices and the devices with a fixed Bluetooth address. Choose one, give it a name and the height it is usually carried at, then **Add**. Its device and entities appear right away, without a reload; **Remove** takes them away again. A suggestion you do not want goes away with **Ignore**, so new ones stand out; *Ignored suggestions* below the list offers it again. While there is nothing new, the list says so and the card is not shown.
 4. **Calibrate.** Put each tracker at a few known places and record a [calibration run](#calibration) each time. Without calibration the positions are rough.
-5. **Tune if needed.** The defaults of the [settings](#settings) suit a flat. *Setup → Overview* shows which of these steps are done.
+5. **Check the coverage** under *Analysis → Coverage* and add or move scanners where it is poor; the defaults of the [settings](#settings) suit a flat.
+
+*Setup → Overview* shows these five steps with their state and leads to the first one open. A step counts as done with: a room on the plan; three scanners that are not paused; a tracker; a run in every room of the guide and no outdated run; 80 % of the area good in the coverage model.
 
 A scanner or a tracker is taken off the plan with **Remove** in its details, after a confirmation.
 
@@ -227,8 +229,8 @@ The settings are on two pages of *Setup*: *Positioning* (signal, motion, room ch
 
 | Setting | Default | Meaning |
 |---|---|---|
-| Path loss exponent (`attenuation`) | 3.0 | How fast the signal weakens with distance. |
-| Default reference power (`ref_power_default`) | −55 dBm | Signal strength at one metre for trackers without their own value. |
+| Path loss exponent (`attenuation`) | 3.0 | How fast the signal weakens with distance; 1 to 6. |
+| Default reference power (`ref_power_default`) | −55 dBm | Signal strength at one metre for trackers without their own value; −127 to 0. |
 | Largest distance (`max_distance`) | 15 m | Scanners farther away are ignored for the position. |
 | Smoothing (`smoothing_seconds`) | 20 s | Time constant of the smoothing of the shown position. |
 | Dead zone (`min_move`) | 0.25 m | Smaller moves are ignored. |
@@ -238,25 +240,25 @@ The settings are on two pages of *Setup*: *Positioning* (signal, motion, room ch
 | Jump distance (`jump_distance`) | 2 m | A measured position this far away counts as a jump; 0 is off. |
 | Jump confirmation (`jump_confirm_seconds`) | 3 s | A jump is followed only after it stayed that long. |
 | Through walls only at doors (`walls`) | on | The shown position passes walls inside a building only through openings. |
-| Wall tolerance (`wall_tolerance`) | 0.5 m | A measured position at most this far behind a wall is noise: the shown position slides along the wall, inside its room, without a way round by a door. Farther behind, it heads for the door. 0 sends every step behind a wall to a door. |
+| Wall tolerance (`wall_tolerance`) | 0.5 m | A measured position at most this far behind a wall is noise: the shown position slides along the wall, inside its room, without a way round by a door. Farther behind, it heads for the door. 0 sends every step behind a wall to a door; at most 3 m. |
 | Leave a building only through its doors (`exterior_doors`) | on | A step out of a building (outside, to an outdoor room or another building) passes the wall only through an opening. |
 | Closed doors are walls (`closed_doors`) | off | A door whose contact sensor says closed is a wall to the shown position, where the two settings above hold it: a tracker stays in a closed room. Doors without a sensor, or with one unknown or unavailable, stay open. |
-| Door closed: open for (`door_hold_seconds`) | 60 s | How long a door still counts as open after it closed. The shown position lags behind the real one; whoever shuts a door behind them is out already, and too short a time keeps them shut in on the plan. |
+| Door closed: open for (`door_hold_seconds`) | 60 s | How long a door still counts as open after it closed. The shown position lags behind the real one; whoever shuts a door behind them is out already, and too short a time keeps them shut in on the plan. At most 600 s. |
 | Change floors only over stairs (`stairs_only`) | on | Another floor is taken only where the tracker was at stairs joining the two; where no stairs join them, or after six times the hold time, anyway. Only with several floors. |
-| Loss per wall (`wall_loss`) | 0 dB (off) | A wall between scanner and tracker weakens the signal by this much; it is added back for the walls between each scanner and where the tracker was last measured, and the coverage model takes it off. Drywall about 3 to 5 dB, brick or concrete 10 and more; the calibration can fit it. |
-| Loss per ceiling (`floor_loss`) | 10 dB | A ceiling between scanner and tracker weakens the signal by this much; it is added back for the floor assumed. Only with several floors. |
+| Loss per wall (`wall_loss`) | 0 dB (off) | A wall between scanner and tracker weakens the signal by this much; it is added back for the walls between each scanner and where the tracker was last measured, and the coverage model takes it off. Drywall about 3 to 5 dB, brick or concrete 10 and more, at most 30; the calibration can fit it. |
+| Loss per ceiling (`floor_loss`) | 10 dB | A ceiling between scanner and tracker weakens the signal by this much; it is added back for the floor assumed; at most 40. Only with several floors. |
 | Floor change: better by (`floor_margin`) | 0.5 m | Another floor is taken once it fits the scanners better by this much (RMS of the misses). |
 | Floor change: hold time (`floor_hold_seconds`) | 10 s | ... and only after it did for this long. |
 | Away after (`away_seconds`) | 120 s | Presence turns `not_home` after this long without a sighting. |
 | Height as a range (`height_uncertainty`) | on | A tracker counts anywhere in a range of heights; a scanner whose distance on the floor the range leaves open counts less. Off, the fixed height is taken as it is. |
-| Height range ± (`height_spread`) | 0.4 m | The range of a tracker without its own: its height ∓ this, not below the floor. |
+| Height range ± (`height_spread`) | 0.4 m | The range of a tracker without its own: its height ∓ this, not below the floor; at most 3 m. |
 | Hold time (`room_hold_seconds`) | 5 s | The room changes only after this long in the new room. |
 | Wall margin (`room_margin`) | 0.3 m | ... and at least this far from the new room's walls; 0 is off. |
 | Residual (`robust_residual`) | 1 m | With four or more scanners, a scanner the others contradict by more loses weight; 0 is off. |
 | Days kept (`history_days`) | 0 | Days the timeline keeps, at most 30; 0 records nothing and deletes what was kept. |
 | Scanner quality: hours (`quality_hours`) | 24 | Hours the scanner quality looks back over, 1 to 720; older hours are dropped. |
 
-**Settings → Devices & services → BLE Floorplan → Configure** has one option: **Position sensors** (off by default) gives every tracker the sensors *Position X* and *Position Y*, for example for history graphs; unlike the attributes of the room sensor they go into the recorder. Saving reloads the integration.
+**Settings → Devices & services → BLE Floorplan → Configure** has one option: **Position sensors** (off by default) gives every tracker the sensors *Position X* and *Position Y*, for example for history graphs; they go into the recorder. Without the option the coordinates are on the page and in the timeline only. Saving reloads the integration.
 
 ### The floor plan
 
@@ -331,7 +333,7 @@ How the floor is found: the position is solved for every level, with the tracker
 
 ### Privacy
 
-The integration stores the floor plan, the scanners' addresses, the trackers' addresses or device ids, the calibration runs, the scanner quality (per hour, how many advertisements each scanner took of each tracker, and sums of its misses, no positions) and, when *Days kept* is above 0, the timeline and the measured coverage in Home Assistant's storage. The timeline is a movement profile of the people who carry the trackers; only administrators can read it, and setting *Days kept* to 0 deletes it. The measured coverage holds per tracker and day how long it was in which half-metre cell; it follows the same rules. Every user can see the card, as every user can see the room sensors; users who are no administrators get the plan without addresses, device ids, corrections and runs, and the positions without what each scanner measured. The names of the trackers and of the unreachable scanners in the attributes `tracker_list` and `scanners` are not recorded in the history. It sends nothing anywhere else, and the page and the card talk to Home Assistant only. A test in this repository checks that the code uses no network library, that no real address is in any file and that the images carry no metadata.
+The integration stores the floor plan, the scanners' addresses, the trackers' addresses or device ids, the calibration runs, the scanner quality (per hour, how many advertisements each scanner took of each tracker, and sums of its misses, no positions) and, when *Days kept* is above 0, the timeline and the measured coverage in Home Assistant's storage. The timeline is a movement profile of the people who carry the trackers; only administrators can read it, and setting *Days kept* to 0 deletes it. The measured coverage holds per tracker and day how long it was in which half-metre cell; it follows the same rules. Every user can see the card, as every user can see the room sensors; users who are no administrators get the plan without addresses, device ids, corrections and runs, and the positions without what each scanner measured. The names of the trackers and of the unreachable scanners in the attributes `tracker_list` and `scanners` are not recorded in the history. It sends nothing anywhere else, and the page and the card talk to Home Assistant only. Tests in this repository check that the code uses no network library, that no real address is in any file and that the images carry no metadata.
 
 ## Examples
 
@@ -384,11 +386,11 @@ automation:
 - **A tracker is never seen:** on its subpage, the table shows which scanners hear it. A phone needs its Private BLE Device set up and its device tracker present.
 - **A tracker sticks to a wall:** add the door it should pass to `openings`, or the room it is in to the plan.
 - **The card says BLE Floorplan is not set up:** the integration is not loaded. The overview shows it again by itself; the plan tries again every 30 seconds.
-- **The card shows a list where the plan used to be:** from 0.36.0 the card shows the overview unless it is told otherwise; add `mode: plan` to the card.
+- **The card shows a list, not the plan:** the card shows the overview unless it is told otherwise; add `mode: plan` to the card.
 - **The integration does not start and names a file in `.storage`:** that file cannot be read. BLE Floorplan leaves it as it is; correct or remove it and reload the integration.
 - **An old page or card after an update:** reload the page; the Companion app keeps its own cache (*Settings → Companion app → Debugging → Reset frontend cache*).
 - **A repair issue says a tracker has no device:** its Private BLE Device was removed. Take the tracker off the plan and add it again with the new device.
-- **Something else:** download the diagnostics (**Settings → Devices & services → BLE Floorplan → ⋮ → Download diagnostics**) and attach them to an issue. They show the settings, the scanners and trackers as "Scanner 1", "Tracker 1" with their readings, and no names, addresses, device ids, rooms, areas or timeline.
+- **Something else:** download the diagnostics (**Settings → Devices & services → BLE Floorplan → ⋮ → Download diagnostics**) and attach them to an issue. They show the version, the option, the settings, how many rooms, zones and openings the plan has, the scanners and trackers as "Scanner 1", "Tracker 1" with their readings and the number of runs, and no names, addresses, device ids, rooms, areas or timeline.
 
 ## Interface
 
@@ -429,8 +431,8 @@ The page and the card use these commands; they are open for scripts and tools as
 | `ble_floorplan/ignore` | admins | `item` (an `id` of the candidates), optionally `ignored` (default true): stops or starts suggesting it; returns the candidates. The list is kept with the plan. |
 | `ble_floorplan/scanner_system` | admins | `key`: returns the scanner's `model`, `manufacturer`, `integration`, `device_id`, `started` (`started_live` false for the last start known), `signal` (dBm), `firmware`, `firmware_latest` (when an update is available), `last_seen` (s), `in_range` (devices in the last minute), `mode`, `connectable`, `slots`, `slots_free`; null for what is not known. |
 | `ble_floorplan/scanner_quality` | admins | With `key`: `rate` (`value`, `trackers`, `state`), `fidelity` (`n`, `bias`, `spread`, `outliers`, `shift` `{dx, dy, m}` or null, `state`), `contribution` (`worse`, `cells`, `share`, `state`), `findings` (`few_data`, `plan_position`, `site`, `device` (a Shelly) or `reception`, `redundant`, `good`), `since` (unix time the scanner started gathering) and `hours` (hours since, as far as they count). Without: `{scanner: {rate, fidelity, state}}`. States are `good`, `fair`, `poor`, `unknown`. |
-| `ble_floorplan/add_scanner` | admins | `source`, optionally `name`, `z` and `floor`: puts a scanner in the middle of the plan, on the first floor without one. |
-| `ble_floorplan/add_tracker` | admins | `device_id` or `address`, `name`, optionally `height`: adds a tracker. |
+| `ble_floorplan/add_scanner` | admins | `source`, optionally `name`, `z` (default 1 m) and `floor`: puts a scanner in the middle of the plan, on the first floor without one. |
+| `ble_floorplan/add_tracker` | admins | `device_id` or `address`, `name`, optionally `height` (default 1 m): adds a tracker. |
 | `ble_floorplan/remove_scanner` | admins | `key`: takes a scanner off the plan, with its pair corrections. |
 | `ble_floorplan/remove_tracker` | admins | `key`: takes a tracker off the plan, with its pair corrections. |
 | `ble_floorplan/set_scanner` | admins | `key` and any of `name` (1 to 80 characters), `x`, `y`, `z`, `floor`, `rssi_offset`, `paused`, `pair_offsets` (`{tracker: dB}`, null removes a pair). The key stays with a new name. |
@@ -446,7 +448,7 @@ The page and the card use these commands; they are open for scripts and tools as
 | `ble_floorplan/calibration/solve` | admins | Optionally `attenuation: true` to fit the exponent too, `walls: true` the loss per wall. Returns the proposal; nothing is written. |
 | `ble_floorplan/calibration/apply` | admins | `attenuation`, `wall_loss`, `trackers`, `scanners`, `pairs`, each optional: writes them into the plan. |
 | `ble_floorplan/coverage/model` | admins | Optionally `tracker`, `level` (the elevation; the lowest without) and `probes` (up to 5 of `{x, y, z}`, z 1 m by default): returns `cells` (`[ix, iy, level, good scanners, HDOP]`, with probes also the level without them), `rooms` (`{name, cells: [poor, fair, good]}`), `cell` (m), `good_rssi`, `max_hdop`, `probe_offset`. Level 0 poor, 1 fair, 2 good. |
-| `ble_floorplan/coverage/measured` | admins | Optionally `tracker` and `level`: returns `cells` (`[ix, iy, level, mean good scanners, mean miss in m, seconds]`), `rooms` (`{name, level, good, seconds}`), `days`, `change` (`at`, `reason`, the `days` from before the last change of the scanners or the calibration; null without) and `recording`. |
+| `ble_floorplan/coverage/measured` | admins | Optionally `tracker` and `level`: returns `cells` (`[ix, iy, level, mean good scanners, mean miss in m, seconds]`), `rooms` (`{name, level, good, seconds}`, the level as a mean), `cell`, `good_rssi`, `max_hdop`, `days`, `change` (`at`, `reason`, the `days` from before the last change of the scanners or the calibration; null without) and `recording`. |
 | `ble_floorplan/coverage/reset` | admins | Forgets the measured coverage. |
 | `ble_floorplan/history` | admins | `day` (`YYYY-MM-DD`, UTC): returns `tracks` (`{tracker: [[unix time, x, y, room, level], …]}`, x and y null while not seen, the level only when not 0) and the stored `days`. |
 
@@ -502,7 +504,7 @@ Without the Marketplace, by copying the files yourself. Home Assistant then does
 
 ### Removal
 
-**Settings → Devices & services → BLE Floorplan → ⋮ → Delete** removes the trackers' devices and entities, the stored plan, the calibration runs, the timeline, the page, the card's dashboard resource and its script on Home Assistant's pages. Then remove the integration in the Marketplace and restart. After a fully manual installation, delete the folder `custom_components/ble_floorplan` instead and restart.
+**Settings → Devices & services → BLE Floorplan → ⋮ → Delete** removes the trackers' devices and entities, the stored plan, the calibration runs, the timeline, the measured coverage, the scanner quality, the repair issues, the page, the card's dashboard resource and its script on Home Assistant's pages. Then remove the integration in the Marketplace and restart. After a fully manual installation, delete the folder `custom_components/ble_floorplan` instead and restart.
 
 ## Development
 
@@ -512,7 +514,7 @@ uv venv --python 3.14 && uv pip install -r requirements_test.txt \
 scripts/check.sh
 ```
 
-`scripts/check.sh` runs what CI runs: ruff, the changelog and translation checks, mypy, the tests with full coverage, the page checks and hassfest in Docker. The page check is not part of CI: run `scripts/check.sh` before a release that changes the page.
+`scripts/check.sh` runs what CI runs: ruff, the changelog, link and translation checks (every language has every text of `strings.json`), mypy, the tests with full coverage, the page checks and hassfest in Docker. The page check is not part of CI: run `scripts/check.sh` before a release that changes the page.
 
 The page checks start a throwaway Home Assistant with a made-up flat, reachable from this machine only. Made-up scanners (`scripts/panel/demo_ble`) hear made-up trackers, so the plan shows them where they are; no Bluetooth radio is touched. The checks drive the page and the card in a headless browser (plan and version, Home Assistant's frame with the five areas and the tab of each page, the stamp, Refresh and the cog on every page and subpage, the old addresses, trackers, subpages, ha-form edits, the confirmation before removing, the settings rows with their (i) and one save button, calibration, timeline, coverage, the scanner quality, the setup overview and the notices, the drawing, door contacts, the card for a user without administrator rights in the sizes its space allows and as a plan, phone width, dark mode, no page, no addresses and no readings for non-administrators) and stop Home Assistant again. They need their own environment:
 

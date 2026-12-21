@@ -1,4 +1,4 @@
-# Integration quality scale, checked against the rules of Home Assistant 2026.11.
+# Integration quality scale, checked against the rules of Home Assistant 2026.12.
 # hassfest only validates this file for core integrations; it documents the
 # state of this custom integration rule by rule, and tests/test_quality_scale.py
 # fails while a rule is missing or not done.
@@ -83,7 +83,7 @@ rules:
   # Gold
   devices:
     status: done
-    comment: One device per tracker and the BLE Floorplan device for Active scanners.
+    comment: One device per tracker and the BLE Floorplan device for Trackers home, Active scanners and Scanners unreachable.
   diagnostics:
     status: done
     comment: Without names, addresses, device ids, rooms, areas or the timeline.

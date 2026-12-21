@@ -9,6 +9,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ### Changed
 
 - The page shows the version at the bottom, with no room kept for a commit.
+- The option *Position sensors* says where the coordinates are without it: on the page and in the timeline, not in attributes of the room sensor.
 
 ## [0.41.2] - 2026-12-16
 
