@@ -68,6 +68,7 @@ run "Ruff check" "$RUFF" check .
 run "Ruff format" "$RUFF" format --check .
 run "Changelog has the version $version" bash -c \
     '.github/scripts/changelog-section.sh CHANGELOG.md "$1" > /dev/null' _ "$version"
+run "Links of the README and the documents" python3 .github/scripts/check-links.py
 run "Translations match strings.json" \
     diff custom_components/ble_floorplan/strings.json custom_components/ble_floorplan/translations/en.json
 run "Every language has every text" python3 .github/scripts/check-translations.py
