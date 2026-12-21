@@ -59,8 +59,8 @@ class RuntimeData:
     history: HistoryStore
     coverage: CoverageStore
     coordinator: FloorplanCoordinator
-    # Shown at the bottom of the page: the version, and the commit of a test deployment
-    about: dict[str, str | None]
+    # Shown at the bottom of the page: the version
+    about: dict[str, str]
 
 
 type FloorplanConfigEntry = ConfigEntry[RuntimeData]

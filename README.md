@@ -421,7 +421,7 @@ The page and the card use these commands; they are open for scripts and tools as
 | Command | Who | Description |
 |---|---|---|
 | `ble_floorplan/get_floorplan` | everyone | Returns `floorplan`, `positions` and `offline` (the keys of the silent scanners). Users who are no administrators get the plan as the card draws it (floors, rooms, openings, stairs, scanners with name and position, trackers with name) and of each position `key`, `x`, `y`, `room`, `present`, `floor` and `level`; the raw position and the `readings` of the scanners are for administrators. |
-| `ble_floorplan/subscribe` | everyone | Sends `floorplan`, `positions`, `offline` and, for administrators, `calibration` and `about` (version, commit of a test deployment) now, then an event for every change; each user gets of them what `get_floorplan` gives. The card's view `plan` uses it. |
+| `ble_floorplan/subscribe` | everyone | Sends `floorplan`, `positions`, `offline` and, for administrators, `calibration` and `about` (version) now, then an event for every change; each user gets of them what `get_floorplan` gives. The card's view `plan` uses it. |
 | `ble_floorplan/get_layout` | admins | Returns `yaml`: the floors, rooms, openings and stairs, a template while the plan has none. |
 | `ble_floorplan/set_layout` | admins | `yaml` (at most 200,000 characters) or `layout` (the same as data): replaces the floors, rooms, openings and stairs; scanners, trackers and settings stay. A scanner on a floor that is gone is refused; without floors every scanner stands on the one floor. Returns `yaml` and `floorplan`. |
 | `ble_floorplan/set_floorplan` | admins | `floorplan`: replaces the whole plan and reloads the entry. |

@@ -2,7 +2,7 @@
 // the floor plan with its scanners and trackers, the hover tooltip and the
 // icons. The plan comes from the integration over the WebSocket API; this
 // module only turns it into SVG.
-export const VERSION = "0.41.2";
+export const VERSION = "0.41.3";
 
 export const esc = (v) =>
   String(v ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
@@ -120,7 +120,7 @@ const TEXTS = {
     planSaved: "Floor plan saved.",
     tabPlan: "Floor plan", tabScanners: "Scanners", tabTrackers: "Trackers", tabCalibration: "Calibration",
     tabTimeline: "Timeline", tabSettings: "Settings", menu: "Menu",
-    about: "BLE Floorplan {version}", aboutCommit: "BLE Floorplan {version} · commit {commit}",
+    about: "BLE Floorplan {version}",
     asOf: "As of {time}", refresh: "Refresh", integrationSettings: "Integration in Home Assistant",
     tabCoverage: "Coverage", coverage: "Coverage", covMode: "Map", covModel: "Model", covMeasured: "Measured",
     covDefault: "Default values", covAll: "All trackers",
@@ -290,7 +290,7 @@ const TEXTS = {
     planSaved: "Grundriss gespeichert.",
     tabPlan: "Grundriss", tabScanners: "Scanner", tabTrackers: "Tracker", tabCalibration: "Kalibrieren",
     tabTimeline: "Verlauf", tabSettings: "Einstellungen", menu: "Menü",
-    about: "BLE Floorplan {version}", aboutCommit: "BLE Floorplan {version} · Commit {commit}",
+    about: "BLE Floorplan {version}",
     asOf: "Stand {time}", refresh: "Aktualisieren", integrationSettings: "Integration in Home Assistant",
     tabCoverage: "Abdeckung", coverage: "Abdeckung", covMode: "Karte", covModel: "Modell", covMeasured: "Gemessen",
     covDefault: "Standardwerte", covAll: "Alle Tracker",

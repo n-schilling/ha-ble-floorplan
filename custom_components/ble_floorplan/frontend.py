@@ -22,7 +22,6 @@ from homeassistant.loader import async_get_integration
 from homeassistant.util.hass_dict import HassKey
 
 from .const import (
-    BUILD_FILE,
     CARD_FILENAME,
     DOMAIN,
     FRONTEND_URL_BASE,
@@ -118,19 +117,10 @@ def async_unload_card(hass: HomeAssistant) -> None:
         remove_extra_js_url(hass, hass.data[DATA_FRONTEND])
 
 
-async def async_about(hass: HomeAssistant) -> dict[str, str | None]:
-    """The version the page shows at the bottom, and the commit of a test deployment."""
+async def async_about(hass: HomeAssistant) -> dict[str, str]:
+    """The version the page shows at the bottom."""
     integration = await async_get_integration(hass, DOMAIN)
-    commit = await hass.async_add_executor_job(_read_commit)
-    return {"version": str(integration.version), "commit": commit}
-
-
-def _read_commit() -> str | None:
-    """The commit the integration was deployed from, written by scripts/deploy.sh."""
-    try:
-        return (Path(__file__).parent / BUILD_FILE).read_text(encoding="utf-8").strip() or None
-    except OSError:
-        return None
+    return {"version": str(integration.version)}
 
 
 async def _async_card_resources(

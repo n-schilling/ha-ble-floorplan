@@ -16,7 +16,6 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 
-from custom_components.ble_floorplan import frontend
 from custom_components.ble_floorplan.const import (
     CALIBRATION_STORAGE_KEY,
     HISTORY_STORAGE_KEY,
@@ -119,15 +118,10 @@ async def test_timeline_pruned_only_when_its_days_change(
         prune.assert_awaited_once()
 
 
-async def test_page_shows_version_and_commit(
-    hass: HomeAssistant, bluetooth: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The page shows the version of the manifest, and the commit of a test deployment."""
+async def test_page_shows_version(hass: HomeAssistant, bluetooth: None) -> None:
+    """The page shows the version of the manifest."""
     version = json.loads((PACKAGE / "manifest.json").read_text(encoding="utf-8"))["version"]
-    monkeypatch.setattr(frontend, "BUILD_FILE", str(tmp_path / "BUILD"))
-    assert await async_about(hass) == {"version": version, "commit": None}
-    (tmp_path / "BUILD").write_text("0123456789ab\n", encoding="utf-8")
-    assert await async_about(hass) == {"version": version, "commit": "0123456789ab"}
+    assert await async_about(hass) == {"version": version}
 
 
 async def test_remove_deletes_storage(

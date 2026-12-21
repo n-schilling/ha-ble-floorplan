@@ -4,6 +4,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.41.3] - 2026-12-21
+
+### Changed
+
+- The page shows the version at the bottom, with no room kept for a commit.
+
 ## [0.41.2] - 2026-12-16
 
 ### Fixed

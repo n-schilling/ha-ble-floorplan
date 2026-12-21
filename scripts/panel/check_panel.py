@@ -369,7 +369,6 @@ class Instance:
         self.base = f"http://127.0.0.1:{self.port}"
         self.process: subprocess.Popen[bytes] | None = None
         self.token = ""
-        self.commit = ""
 
     def _launch(self) -> None:
         """Copy the integration and the made-up scanners, start Home Assistant in the background."""
@@ -378,20 +377,9 @@ class Instance:
         shutil.copytree(
             INTEGRATION,
             components / "ble_floorplan",
-            ignore=shutil.ignore_patterns("__pycache__", "BUILD"),
+            ignore=shutil.ignore_patterns("__pycache__"),
         )
         shutil.copytree(DEMO, components / "demo_ble", ignore=shutil.ignore_patterns("__pycache__"))
-        self.commit = (
-            subprocess.run(
-                ["git", "rev-parse", "--short=12", "HEAD"],
-                cwd=ROOT,
-                capture_output=True,
-                text=True,
-                check=False,
-            ).stdout.strip()
-            or "panel-check"
-        )
-        (components / "ble_floorplan" / "BUILD").write_text(self.commit)
         (self.config / "configuration.yaml").write_text(_configuration(self.port))
         log = (self.directory / "hass.log").open("wb")
         self.process = subprocess.Popen(
@@ -803,7 +791,7 @@ async def check_page(
     async def plan_and_version() -> None:
         await _goto(page, instance, "setup/overview")
         about = (await page.locator(f"{PANEL} .about").first.inner_text()).strip()
-        expect(about == f"BLE Floorplan {VERSION} · commit {instance.commit}", about)
+        expect(about == f"BLE Floorplan {VERSION}", about)
         await _goto(page, instance, "setup/plan")
         rooms = await page.locator(f"{PANEL} #svg .room").count()
         expect(rooms >= 5, f"{rooms} rooms drawn")

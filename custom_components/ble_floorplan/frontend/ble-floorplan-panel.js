@@ -48,8 +48,8 @@ import {
   texts,
   toPlan,
   trackerColor,
-} from "./ble-floorplan-plan.js?v=0.41.2";
-import { EDITOR_CSS, PlanEditor } from "./ble-floorplan-editor.js?v=0.41.2";
+} from "./ble-floorplan-plan.js?v=0.41.3";
+import { EDITOR_CSS, PlanEditor } from "./ble-floorplan-editor.js?v=0.41.3";
 
 if (!customElements.get("ble-floorplan-panel")) {
   const ROT_KEY = "ble-floorplan-panel-rot";
@@ -224,7 +224,7 @@ if (!customElements.get("ble-floorplan-panel")) {
       this._forms = {};
       // A removal waiting for its confirmation: {act, key, name}
       this._confirm = null;
-      // Shown at the bottom: {version, commit}
+      // Shown at the bottom: {version}
       this._about = null;
       // The header: when the page last got its data, a refresh on the way
       this._stamp = null;
@@ -881,11 +881,11 @@ if (!customElements.get("ble-floorplan-panel")) {
         `<ha-button slot="action" variant="danger" data-act="confirm-ok">${esc(this._t.remove)}</ha-button></ha-alert>`;
     }
 
-    // The version, from the integration's manifest, and the commit of a test deployment
+    // The version, from the integration's manifest
     _aboutText() {
       const a = this._about;
       if (!a?.version) return "";
-      return (a.commit ? this._t.aboutCommit : this._t.about).replace("{version}", a.version).replace("{commit}", a.commit || "");
+      return this._t.about.replace("{version}", a.version);
     }
 
     // ---- The sheet of each page ----
