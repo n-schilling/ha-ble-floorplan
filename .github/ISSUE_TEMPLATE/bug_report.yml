@@ -13,7 +13,8 @@ body:
     id: version
     attributes:
       label: Integration version
-      placeholder: e.g. 0.1.0
+      description: From the integration's entry under Settings → Devices & services, or the Marketplace.
+      placeholder: x.y.z
     validations:
       required: true
   - type: input
@@ -33,6 +34,6 @@ body:
   - type: textarea
     id: log
     attributes:
-      label: Log
-      description: Copied log lines can contain Bluetooth addresses, please check them before posting.
+      label: Diagnostics or log
+      description: Download the diagnostics under Settings → Devices & services → BLE Floorplan → ⋮ → Download diagnostics; they hold no names, addresses or areas. Copied log lines can contain Bluetooth addresses, please check them before posting.
       render: text
