@@ -196,6 +196,8 @@ if (!customElements.get("ble-floorplan-panel")) {
       // Scanner quality: the report of the scanner open, the lights of the list
       this._q = { open: null, data: null, at: 0, loading: false };
       this._qList = { data: null, at: 0, loading: false };
+      // How far off the runs are placed, in metres
+      this._acc = { key: null, data: null, loading: false };
       this._labelMenu = false;
       // The scanner and the tracker open on their pages
       this._selScanner = null;
@@ -530,6 +532,7 @@ if (!customElements.get("ble-floorplan-panel")) {
       if (this._tab === "plan" && this._planMode === "draw" && plan && !this._editor.active) this._editor.start(plan);
       if (this._tab === "coverage") this._covLoad();
       if (this._tab === "overview") this._ovLoad();
+      if (this._tab === "runs") this._accLoad();
       const scanner = this._tab === "scanners" && this._selScanner;
       if (scanner) this._sysLoad(this._selScanner);
       if (scanner && this._sView === "quality") {
@@ -1414,6 +1417,26 @@ if (!customElements.get("ble-floorplan-panel")) {
       return run + this._guideCard();
     }
 
+    // The error of every run, again whenever the runs or the values change
+    async _accLoad() {
+      const a = this._acc;
+      const plan = this._plan;
+      if (!plan || a.loading) return;
+      const done = this._calibration.runs.filter((r) => !r.running).map((r) => r.id);
+      const key = JSON.stringify([done, plan.scanners, plan.trackers, plan.settings, plan.pair_offsets, plan.rooms, plan.openings]);
+      if (key === a.key) return;
+      a.loading = true;
+      try {
+        a.data = done.length ? await this._hass.callWS({ type: "ble_floorplan/calibration/accuracy" }) : null;
+      } catch {
+        a.data = null;
+      }
+      a.key = key;
+      a.loading = false;
+      // Changed meanwhile: _render fetches again
+      this._render();
+    }
+
     // Runs: every run with the scanner setup it was measured with
     _runsSheet() {
       const t = this._t;
@@ -1424,20 +1447,27 @@ if (!customElements.get("ble-floorplan-panel")) {
       const lang = this._hass.locale?.language || this._hass.language;
       const cols = plan.scanners.map((s) => `<th class="n" title="${esc(s.name)}">${esc(s.name)}</th>`).join("");
       const setups = runs.map((r) => this._runSetup(r));
+      const acc = this._acc.data;
       const rows = runs.map((r, i) => {
         const counts = plan.scanners.map((s) => `<td class="n">${r.counts?.[s.key] || 0}</td>`).join("");
+        const e = acc?.runs[r.id];
+        const error = e ? `<span title="${esc(t.accRoom.replace("{n}", Math.round(e.room * 100)))}">${fmt(e.error, 1)} m${e.independent ? "" : " *"}</span>` : "–";
         const length = r.running ? esc(t.running) : `${Math.round(r.duration)} s`;
         const when = new Date(r.started).toLocaleString(lang, { dateStyle: "short", timeStyle: "short" });
         const setup = setups[i];
         const note = setup.state === "changed" ? `<div class="setup changed">${esc(setup.text)}</div>`
           : setup.state === "unknown" ? `<div class="setup">${esc(t.setupUnknown)}</div>` : "";
         return `<tr class="${r.running ? "live" : setup.state === "changed" ? "stale" : ""}"><td class="nowrap"><span class="dot" style="background:${trackerColor(plan, r.tracker)}"></span>${esc(name(r.tracker))}${note}</td>` +
-          `<td class="nowrap">${esc(when)}</td><td class="n">${fmt(r.x)} / ${fmt(r.y)}</td><td class="n">${length}</td>${counts}` +
+          `<td class="nowrap">${esc(when)}</td><td class="n">${fmt(r.x)} / ${fmt(r.y)}</td><td class="n">${length}</td><td class="n nowrap error">${error}</td>${counts}` +
           `<td>${iconButton("delete", t.delete, `class="small" data-act="cal-delete" data-key="${esc(r.id)}"${this._busy ? " disabled" : ""}`)}</td></tr>`;
       }).join("");
       const table = runs.length
-        ? `<div class="scroll"><table class="data runs"><tr><th>${esc(t.tracker)}</th><th>${esc(t.date)}</th><th class="n">x / y</th><th class="n">${esc(t.duration)}</th>${cols}<th></th></tr>${rows}</table></div>`
+        ? `<div class="scroll"><table class="data runs"><tr><th>${esc(t.tracker)}</th><th>${esc(t.date)}</th><th class="n">x / y</th><th class="n">${esc(t.duration)}</th><th class="n">${esc(t.accError)}</th>${cols}<th></th></tr>${rows}</table></div>`
         : `<div class="muted">${esc(t.noRuns)}</div>`;
+      const own = acc && Object.values(acc.runs).some((x) => !x.independent);
+      const summary = runs.length && acc
+        ? `<div class="accuracy">${acc.median == null ? "" : `${esc(t.accMedian.replace("{e}", fmt(acc.median, 1)).replace("{n}", acc.independent))}`}${this._help(t.h_accuracy)}` +
+          `${own ? `<div class="muted">${esc(t.accOwn)}</div>` : ""}</div>` : "";
       const stale = setups.filter((x) => x.state === "changed").length;
       const unknown = setups.filter((x) => x.state === "unknown").length;
       const count = (text, n) => text.replace("{n}", n).replace("{m}", runs.length);
@@ -1455,7 +1485,7 @@ if (!customElements.get("ble-floorplan-panel")) {
             `<ha-button slot="action" appearance="plain" data-act="cal-clear-cancel">${esc(t.cancel)}</ha-button>` +
             `<ha-button slot="action" variant="danger" data-act="cal-clear-ok">${esc(t.clearRuns)}</ha-button></ha-alert>`
           : "");
-      return this._card(t.runs, `${hints}${table}`,
+      return this._card(t.runs, `${hints}${summary}${table}`,
         runs.length ? this._btn("cal-clear", t.clearRuns, { kind: "danger", disabled: this._cal.confirmClear }) : "", "", t.calHint);
     }
 
@@ -1477,6 +1507,7 @@ if (!customElements.get("ble-floorplan-panel")) {
           `<td class="n">${fmt(v.new, 1)}</td><td class="n">${extra}</td></tr>`;
         const section = (label) => `<tr class="sec"><td colspan="4">${esc(label)}</td></tr>`;
         const out = [];
+        if (pr.error) out.push(section(t.accError), row("m", pr.error, `${pr.error.runs} ${esc(t.runs)}`));
         if (pr.attenuation) out.push(section(t.exponent), row("n", pr.attenuation));
         if (pr.wall_loss) out.push(section(`${t.wallLoss} (dB)`), row(esc(t.perWall), pr.wall_loss));
         out.push(section(`${t.refPower} (dBm)`));
@@ -1488,7 +1519,9 @@ if (!customElements.get("ble-floorplan-panel")) {
           for (const [tk, v] of Object.entries(trs)) out.push(row(`${esc(sname(sk))} · ${esc(name(tk))}`, v, `${v.runs} / ${v.samples}`));
         }
         out.push(section(t.rms), row("RMS", pr.rms, `${pr.observations} ${esc(t.obs)}`));
-        preview = `<div class="subhead">${esc(t.preview)}</div><div class="scroll"><table class="data diff"><tr><th></th>` +
+        const unchecked = (pr.attenuation || pr.wall_loss) && !pr.error
+          ? this._alertHelp("info", t.tuneFew, t.h_tuneFew) : "";
+        preview = `<div class="subhead">${esc(t.preview)}</div>${unchecked}<div class="scroll"><table class="data diff"><tr><th></th>` +
           `<th class="n">${esc(t.now)}</th><th class="n">${esc(t.proposed)}</th><th class="n">${esc(t.runs)} / ${esc(t.samples)}</th></tr>${out.join("")}</table></div>`;
       }
       const advanced = this._card(t.advanced,

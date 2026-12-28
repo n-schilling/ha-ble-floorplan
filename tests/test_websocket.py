@@ -19,6 +19,7 @@ from homeassistant.helpers import device_registry as dr
 
 from custom_components.ble_floorplan.const import (
     DOMAIN,
+    WS_CALIBRATION_ACCURACY,
     WS_CALIBRATION_APPLY,
     WS_CALIBRATION_CLEAR,
     WS_CALIBRATION_DELETE,
@@ -67,6 +68,7 @@ CALIBRATION_MESSAGES: list[dict[str, Any]] = [
     {"type": WS_CALIBRATION_CLEAR},
     {"type": WS_CALIBRATION_DELETE_STALE},
     {"type": WS_CALIBRATION_SOLVE},
+    {"type": WS_CALIBRATION_ACCURACY},
     {"type": WS_CALIBRATION_APPLY, "trackers": {"tag": -50}},
     {"type": WS_CALIBRATION_FIT, "tracker": "tag"},
 ]
@@ -543,6 +545,12 @@ async def test_calibration_solve(
     msg = await client.receive_json()
     assert msg["success"], msg
     assert msg["result"]["wall_loss"] == {"old": 0.0, "new": 0.0}
+
+    await client.send_json_auto_id({"type": WS_CALIBRATION_ACCURACY})
+    msg = await client.receive_json()
+    assert msg["success"], msg
+    assert set(msg["result"]["runs"]) == {"r1", "r2"}
+    assert msg["result"]["independent"] == 2
 
 
 async def test_calibration_apply(

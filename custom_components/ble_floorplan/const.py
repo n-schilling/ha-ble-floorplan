@@ -80,6 +80,18 @@ STALE_SECONDS: Final = 30.0
 # back from the newest sample
 RSSI_WINDOW_SECONDS: Final = 10.0
 
+# The check of the positions against the runs: a position every so many seconds of a run
+ACCURACY_STEP_SECONDS: Final = 5.0
+# Runs this close together (m) are the same place: they are left out together
+ACCURACY_SAME_PLACE: Final = 1.0
+# The exponent and the wall loss tried for the smallest error; at most so many parts to check on
+TUNE_ATTENUATIONS: Final = (1.5, 2.0, 2.5, 3.0, 3.5, 4.0)
+TUNE_WALL_LOSSES: Final = (0.0, 1.0, 2.0, 4.0, 6.0)
+TUNE_MAX_PARTS: Final = 8
+# Chosen only with this many runs to check on, and when the error shrinks by at least this share
+TUNE_MIN_RUNS: Final = 3
+TUNE_MIN_GAIN: Final = 0.1
+
 # Defaults of the global settings
 DEFAULT_ATTENUATION: Final = 3.0
 DEFAULT_REF_POWER: Final = -55.0
@@ -205,6 +217,7 @@ WS_CALIBRATION_DELETE_STALE: Final = f"{DOMAIN}/calibration/delete_stale"
 WS_CALIBRATION_SOLVE: Final = f"{DOMAIN}/calibration/solve"
 WS_CALIBRATION_APPLY: Final = f"{DOMAIN}/calibration/apply"
 WS_CALIBRATION_FIT: Final = f"{DOMAIN}/calibration/fit"
+WS_CALIBRATION_ACCURACY: Final = f"{DOMAIN}/calibration/accuracy"
 WS_HISTORY: Final = f"{DOMAIN}/history"
 WS_COVERAGE_MODEL: Final = f"{DOMAIN}/coverage/model"
 WS_COVERAGE_MEASURED: Final = f"{DOMAIN}/coverage/measured"

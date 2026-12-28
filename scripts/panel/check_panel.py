@@ -1150,6 +1150,7 @@ async def check_page(
         expect(await rows.count() == 4, f"{await rows.count() - 1} runs listed")
         # The date, and what changed in the scanner setup since a run
         expect("Date" in await rows.nth(0).inner_text(), await rows.nth(0).inner_text())
+        await page.locator(f"{PANEL} table.runs td.error", has_text=" m").first.wait_for()
         changed = page.locator(f"{PANEL} table.runs .setup.changed")
         expect(await changed.count() == 1, f"{await changed.count()} runs marked changed")
         text = await changed.inner_text()
@@ -1169,6 +1170,26 @@ async def check_page(
             await page.screenshot(path=str(shots / "calibration.png"))
 
     await checks.run("the calibration runs are listed", calibration_runs)
+
+    async def calibration_tuning() -> None:
+        # Too few runs to choose by metres: the page says so beside the fit in dB
+        await _goto(page, instance, "calibration/tuning")
+        await page.locator(f"{PANEL} [data-act='cal-solve']").first.wait_for()
+        await page.evaluate(
+            "() => { const p = document.querySelector('home-assistant').shadowRoot"
+            ".querySelector('home-assistant-main').shadowRoot.querySelector('ble-floorplan-panel');"
+            " p._cal.fitWalls = true; p._update(); }"
+        )
+        await page.locator(f"{PANEL} [data-act='cal-solve']").first.click()
+        await page.locator(f"{PANEL} table.diff").wait_for()
+        await page.locator(
+            f"{PANEL} ha-alert[alert-type='info']", has_text="Too few runs"
+        ).wait_for()
+        if shots is not None:
+            await _settle(page)
+            await page.screenshot(path=str(shots / "calibration-tuning.png"))
+
+    await checks.run("the fine-tuning computes a proposal", calibration_tuning)
 
     async def calibration_guide() -> None:
         await _goto(page, instance, "calibration/measure")

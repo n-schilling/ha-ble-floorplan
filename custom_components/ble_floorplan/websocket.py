@@ -23,6 +23,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util.hass_dict import HassKey
 
+from .accuracy import accuracy, propose
 from .catalog import (
     LayoutProblem,
     add_scanner,
@@ -42,6 +43,7 @@ from .const import (
     SCANNER_CHECK_SECONDS,
     WS_ADD_SCANNER,
     WS_ADD_TRACKER,
+    WS_CALIBRATION_ACCURACY,
     WS_CALIBRATION_APPLY,
     WS_CALIBRATION_CLEAR,
     WS_CALIBRATION_DELETE,
@@ -83,7 +85,7 @@ from .model import (
     with_settings,
 )
 from .quality import contribution
-from .solver import CalibrationError, solve
+from .solver import CalibrationError
 from .system import async_scanner_system, scanner_domain
 
 if TYPE_CHECKING:
@@ -145,6 +147,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     async_register_command(hass, ws_coverage_model)
     async_register_command(hass, ws_coverage_measured)
     async_register_command(hass, ws_coverage_reset)
+    async_register_command(hass, ws_calibration_accuracy)
 
 
 def _runtime(hass: HomeAssistant) -> RuntimeData | None:
@@ -640,8 +643,8 @@ async def ws_calibration_clear(
         probatio.Optional("walls", default=False): cv.boolean,
     }
 )
-@callback
-def ws_calibration_solve(
+@async_response
+async def ws_calibration_solve(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> None:
     """Return the proposal from all finished runs; nothing is written."""
@@ -649,13 +652,34 @@ def ws_calibration_solve(
         connection.send_error(msg["id"], ERR_NOT_LOADED, "BLE Floorplan is not set up")
         return
     try:
-        proposal = solve(
-            runtime.store.plan, runtime.calibration.runs, msg["attenuation"], msg["walls"]
+        # Places every run again for each pair of values: off the event loop
+        proposal = await hass.async_add_executor_job(
+            propose,
+            runtime.store.plan,
+            list(runtime.calibration.runs),
+            msg["attenuation"],
+            msg["walls"],
         )
     except CalibrationError as err:
         connection.send_error(msg["id"], ERR_CALIBRATION, str(err))
         return
     connection.send_result(msg["id"], proposal)
+
+
+@require_admin
+@websocket_command({probatio.Required("type"): WS_CALIBRATION_ACCURACY})
+@async_response
+async def ws_calibration_accuracy(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Return how far off, in metres, every run is placed with the values as they are."""
+    if (runtime := _runtime(hass)) is None:
+        connection.send_error(msg["id"], ERR_NOT_LOADED, "BLE Floorplan is not set up")
+        return
+    result = await hass.async_add_executor_job(
+        accuracy, runtime.store.plan, list(runtime.calibration.runs)
+    )
+    connection.send_result(msg["id"], result)
 
 
 @require_admin

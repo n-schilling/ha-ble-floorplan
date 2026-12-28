@@ -2,6 +2,16 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- *Calibration › Runs* shows the position error of every run in metres, and the median. The tracker's values come from its other runs for this, so a run does not confirm itself; the only run of a tracker is marked. New command `calibration/accuracy`.
+
+### Changed
+
+- *Fine-tuning* chooses the exponent and the wall loss by the smallest position error in metres instead of the best match of the signals, once there are enough runs to check on, and keeps the current values unless others are at least 10 % better. The proposal names the error before and after.
+
 ## [0.41.4] - 2026-12-28
 
 ### Fixed
