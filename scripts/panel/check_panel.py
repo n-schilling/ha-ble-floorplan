@@ -1935,6 +1935,41 @@ async def check_page(
 
     await checks.run("the drawing: a room, a door, a building, a floor with stairs", drawing)
 
+    async def drawing_from_nothing() -> None:
+        # Floors but no room yet: the plan page has its map, so the first room can be drawn
+        before = await _plan(api, instance)
+        layout = {k: before[k] for k in ("rooms", "openings") if k in before}
+        floors = [
+            {"key": "eg", "name": "Ground floor", "elevation": 0},
+            {"key": "og", "name": "Upper floor", "elevation": 2.8},
+        ]
+        empty = {"floors": floors, "rooms": [], "openings": []}
+        reply = await api.ws(instance.token, {"type": "ble_floorplan/set_layout", "layout": empty})
+        expect(reply["success"], str(reply))
+        try:
+            await page.goto(f"{instance.base}/ble-floorplan/setup/plan")
+            mode = f"{PANEL} ha-button[data-act='plan-mode']"
+            await page.locator(f"{mode}[data-key='draw']").click(timeout=90000)
+            await page.locator(f"{PANEL} #svg svg").wait_for(timeout=5000)
+            # Renaming a floor draws the map again
+            await page.locator(f"{PANEL} tr[data-act='ed-floor'][data-key='0']").click()
+            name = page.locator(f"{PANEL} [data-form='ed-floor'] input").first
+            await name.fill("Ground")
+            expect((await draft())["floors"][0]["name"] == "Ground", "the floor kept its name")
+            await page.locator(f"{PANEL} ha-button[data-act='ed-tool'][data-key='rect']").click()
+            await drag((1, 1), (5, 4))
+            await page.locator(f"{PANEL} ha-button[data-act='ed-save']").click()
+            await page.locator(f"{PANEL} ha-button[data-act='ed-save'][disabled]").wait_for()
+            rooms = (await _plan(api, instance))["rooms"]
+            expect(len(rooms) == 1 and rooms[0]["w"] == 4 and rooms[0]["h"] == 3, str(rooms))
+        finally:
+            reply = await api.ws(
+                instance.token, {"type": "ble_floorplan/set_layout", "layout": layout}
+            )
+            expect(reply["success"], str(reply))
+
+    await checks.run("the first room drawn on a plan without rooms", drawing_from_nothing)
+
     async def door_contacts() -> None:
         # The card draws the bedroom door shut, then open with its arc; a tap opens the sensor's dialog
         card_page = await _open(browser, instance, ADMIN, f"/{DASHBOARD}/plan")

@@ -2,6 +2,12 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.41.4] - 2026-12-28
+
+### Fixed
+
+- On a plan without rooms, *Setup › Floor plan* had no area to draw in, so the first room could only be added as YAML, and editing a floor raised a JavaScript error. The drawing area is now there from the start.
+
 ## [0.41.3] - 2026-12-21
 
 ### Changed

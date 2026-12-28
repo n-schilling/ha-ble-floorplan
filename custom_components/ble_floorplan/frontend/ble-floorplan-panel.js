@@ -48,8 +48,8 @@ import {
   texts,
   toPlan,
   trackerColor,
-} from "./ble-floorplan-plan.js?v=0.41.3";
-import { EDITOR_CSS, PlanEditor } from "./ble-floorplan-editor.js?v=0.41.3";
+} from "./ble-floorplan-plan.js?v=0.41.4";
+import { EDITOR_CSS, PlanEditor } from "./ble-floorplan-editor.js?v=0.41.4";
 
 if (!customElements.get("ble-floorplan-panel")) {
   const ROT_KEY = "ble-floorplan-panel-rot";
@@ -537,7 +537,8 @@ if (!customElements.get("ble-floorplan-panel")) {
         this._qLoad();
       }
       if (["scanners", "quality", "now", "overview"].includes(this._tab)) this._qListLoad();
-      const showMap = !NO_MAP.has(this._tab) && !!plan?.rooms.length;
+      // A plan without rooms has nothing to show, but the drawing needs its map for the first one
+      const showMap = !NO_MAP.has(this._tab) && !!plan && (plan.rooms.length > 0 || this._editing);
       const showSheet = !this._tlOn;
       const sub = this._subpage;
       const key = [this._tab, !!this._narrow, !!plan, showMap, showSheet, this._tlOn, this._hass.language, sub?.key, sub?.name,
