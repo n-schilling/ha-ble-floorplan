@@ -458,6 +458,7 @@ if (!customElements.get("ble-floorplan-panel")) {
     async _refresh() {
       if (!this._hass || this._refreshing) return;
       this._refreshing = true;
+      this._note = null; // An error of the last try goes with this one
       this._render();
       try {
         const jobs = [this._hass.callWS({ type: "ble_floorplan/get_floorplan" }).then((snap) => this._onEvent(snap))];

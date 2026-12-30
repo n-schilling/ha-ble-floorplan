@@ -882,6 +882,12 @@ async def check_page(
                   }).observe(b, { attributes: true });
                 }"""
             )
+            # An error of before goes with the refresh
+            await panel.evaluate(
+                "el => { el._note = el._errNote({ message: 'Old error' }); el._render(); }"
+            )
+            old_error = page.get_by_text("Old error")
+            expect(await old_error.count() > 0, "the old error is not on the page")
             stamp = page.locator(f"{PANEL} #stamp")
             # The stamp shows seconds: one later, a new stamp has to differ
             await page.wait_for_timeout(1100)
@@ -891,6 +897,7 @@ async def check_page(
             await _until(
                 lambda: _not_loading(page), "the refresh button to stop spinning", seconds=10
             )
+            expect(await old_error.count() == 0, "the old error outlived Refresh")
             after = (await stamp.inner_text()).strip()
             expect(bool(STAMP.match(after)), f"stamp after refresh: {after!r}")
             now = datetime.now(TIME_ZONE)

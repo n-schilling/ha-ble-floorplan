@@ -2,6 +2,16 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- The example automation in the README clears its notification once all scanners are back.
+
+### Fixed
+
+- An error shown on the page goes with the next *Refresh*; before, it stayed although the data had been fetched again.
+
 ## [0.42.0] - 2026-12-28
 
 ### Added

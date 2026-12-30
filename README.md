@@ -358,21 +358,49 @@ automation:
           area_id: "{{ state_attr('sensor.phone_room', 'area_id') }}"
 ```
 
-A notification when a scanner goes quiet:
+A notification when one of four scanners goes quiet, cleared once all are back:
 
 ```yaml
 automation:
   - alias: Bluetooth scanner quiet
+    mode: restart
     triggers:
       - trigger: numeric_state
         entity_id: sensor.ble_floorplan_active_scanners
         below: 4
         for: "00:05:00"
+      - trigger: numeric_state
+        entity_id: sensor.ble_floorplan_active_scanners
+        above: 3
+      - trigger: homeassistant
+        event: start
+        id: start
     actions:
-      - action: notify.notify
-        data:
-          message: >-
-            Quiet: {{ state_attr('sensor.ble_floorplan_active_scanners', 'inactive') | join(', ') }}
+      - if:
+          - condition: trigger
+            id: start
+        then:
+          - delay: "00:05:00"
+      - choose:
+          - conditions:
+              - condition: numeric_state
+                entity_id: sensor.ble_floorplan_active_scanners
+                below: 4
+            sequence:
+              - action: persistent_notification.create
+                data:
+                  notification_id: ble_scanner_quiet
+                  title: Bluetooth scanner quiet
+                  message: >-
+                    {{ state_attr('sensor.ble_floorplan_active_scanners', 'inactive') | join(', ') }}
+          - conditions:
+              - condition: numeric_state
+                entity_id: sensor.ble_floorplan_active_scanners
+                above: 3
+            sequence:
+              - action: persistent_notification.dismiss
+                data:
+                  notification_id: ble_scanner_quiet
 ```
 
 ## Known limitations
